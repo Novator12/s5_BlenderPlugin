@@ -418,8 +418,8 @@ def read_rigid_geometry(js_geometry, js_clump, arm_o, frameIndex, frameRestMatri
         sphere_obj.name = sphere_name
 
         # Custom Property hinzufügen, um die Sphere mit dem Mesh zu verknüpfen
-        mesh_o["sphere_name"] = sphere_obj.name  # Speichert den Namen der Sphere im Mesh
-        sphere_obj["linked_mesh"] = mesh_o.name  # Speichert den Namen des Meshes in der Sphere
+        #mesh_o["sphere_name"] = sphere_obj.name  # Speichert den Namen der Sphere im Mesh
+        #sphere_obj["linked_mesh"] = mesh_o.name  # Speichert den Namen des Meshes in der Sphere
 
         # Zusätzliche Eigenschaften der Sphere setzen
         sphere_obj.hide_render = True  # Unsichtbar im Render
