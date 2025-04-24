@@ -27,7 +27,6 @@ from bpy.props import CollectionProperty, IntProperty,StringProperty, EnumProper
 from mathutils import Vector
 
 
-
 # -------------------------------------------------------Import Functions------------------------------------------
 # -----------------------------------------------------------------------------------------------------------------
 def mul_matrix(mat, mat2):
@@ -183,6 +182,32 @@ def make_armature_from_frames(js_frames, use_connect):
                 #    print(value)
         
         userDatas.append(userData)
+        
+        # === BoneManager-Eintrag automatisch erzeugen ===
+        if hasattr(bpy.context.scene, "bone_items"):
+            if nodeID is not None and userData is not None:
+                user_props = userData.get("3dsmax User Properties", [])
+                bone_type = None
+
+                for prop in user_props:
+                    if "Effect=BuildingDecalWithSnow" in prop or "decal=flat" in prop:
+                        bone_type = "DECAL"
+                        break
+                    elif "Effect=SimpleObjectWithSnow" in prop:
+                        bone_type = "BUILDING"
+                        break
+
+                if bone_type is not None:
+                    # Duplikat-Prüfung
+                    existing_ids = [b.bone_name for b in bpy.context.scene.bone_items]
+                    if str(nodeID) not in existing_ids:
+                        new_bone = bpy.context.scene.bone_items.add()
+                        new_bone.bone_name = str(nodeID)
+                        new_bone.bone_type = bone_type
+                        bpy.context.scene.bone_active_index = len(bpy.context.scene.bone_items) - 1
+
+                        print("[DEBUG] AutoBoneManager: Hinzugefügt -> ID={}, Typ={}".format(nodeID, bone_type))
+
                 
         
         
@@ -249,6 +274,11 @@ def make_armature_from_frames(js_frames, use_connect):
 
 def read_rigid_geometry(js_geometry, js_clump, arm_o, frameIndex, frameRestMatrix, boneName, use_connect):
     print("read_rigid_geometry-Func")
+    
+    empty_geometry = False 
+    
+    if len(js_geometry["morphTargets"][0])<=1: #Check auf leere Geometry, wie bei bspw. Particle Effects
+        empty_geometry = True     
     bpy.ops.object.mode_set()
     bpy.ops.object.mode_set(mode='OBJECT')
         
@@ -275,9 +305,7 @@ def read_rigid_geometry(js_geometry, js_clump, arm_o, frameIndex, frameRestMatri
     uv_coordinates = []
     uv_coordinates_snow = [] #Novator add
     
-    print("Länge JS-Geometry TextureCoordinates-Table: " + str(len(js_geometry["textureCoordinates"])))
-    
-    if js_geometry["textureCoordinates"]:
+    if not empty_geometry:
         for textureCoords in js_geometry["textureCoordinates"][0]: # assume one set of texture coordinates...
             uv_coordinates.append((textureCoords["u"], textureCoords["v"]))
         #Novator Additional stuff
@@ -287,9 +315,9 @@ def read_rigid_geometry(js_geometry, js_clump, arm_o, frameIndex, frameRestMatri
                 uv_coordinates_snow.append((textureCoords["u"], textureCoords["v"]))
             
     
-    
     vertex_index = 0;
-    if js_geometry["morphTargets"][0]["vertices"]:
+
+    if not empty_geometry:
         for json_vertex in js_geometry["morphTargets"][0]["vertices"]:
             x = json_vertex["x"]
             y = json_vertex["y"]
@@ -313,10 +341,12 @@ def read_rigid_geometry(js_geometry, js_clump, arm_o, frameIndex, frameRestMatri
             vertex[wd][0] = 1
                     
             vertex_index = vertex_index + 1
+
+        
         
     bm.verts.ensure_lookup_table()
 
-    if js_geometry["triangles"]: 
+    if not empty_geometry:
         for json_triangle in js_geometry["triangles"]:
             v = json_triangle["v1"]
             v2 = json_triangle["v2"]
@@ -360,31 +390,36 @@ def read_rigid_geometry(js_geometry, js_clump, arm_o, frameIndex, frameRestMatri
     bpy.ops.object.mode_set(mode='EDIT')
     
     bpy.ops.object.mode_set()
-    
-    tex_name = js_geometry["materials"][0]["textures"][0]["texture"]
-    material = set_material(tex_name)
+    if not empty_geometry:
+        tex_name = js_geometry["materials"][0]["textures"][0]["texture"]
+        material = set_material(tex_name)
+    else:
+        tex_name = None
     
     #Novator Additional stuff: Sphere
     if "sphere" in js_geometry["morphTargets"][0]:
         sphere = js_geometry["morphTargets"][0]["sphere"]
         sphere_center = (sphere["x"], sphere["y"], sphere["z"])
         sphere_radius = sphere["radius"]
-
-        # Namensgebung basierend auf dem Material-String
-        material_texture = js_geometry["materials"][0]["textures"][0]["texture"]
-        if "Decals" in material_texture:
-            sphere_name = "Decal-Sphere"
+        
+        if not empty_geometry:
+            # Namensgebung basierend auf dem Material-String
+            material_texture = js_geometry["materials"][0]["textures"][0]["texture"]
+            if "Decals" in material_texture:
+                sphere_name = "Decal-Sphere"
+            else:
+                sphere_name = "Building-Sphere"
         else:
-            sphere_name = "Building-Sphere"
-
+            sphere_name = "Empty-Geometry-Sphere"
+            
         # Sphere erstellen
         bpy.ops.mesh.primitive_uv_sphere_add(size=sphere_radius, location=sphere_center)
         sphere_obj = bpy.context.object
         sphere_obj.name = sphere_name
 
         # Custom Property hinzufügen, um die Sphere mit dem Mesh zu verknüpfen
-        mesh_o["sphere_name"] = sphere_obj.name  # Speichert den Namen der Sphere im Mesh
-        sphere_obj["linked_mesh"] = mesh_o.name  # Speichert den Namen des Meshes in der Sphere
+        #mesh_o["sphere_name"] = sphere_obj.name  # Speichert den Namen der Sphere im Mesh
+        #sphere_obj["linked_mesh"] = mesh_o.name  # Speichert den Namen des Meshes in der Sphere
 
         # Zusätzliche Eigenschaften der Sphere setzen
         sphere_obj.hide_render = True  # Unsichtbar im Render
@@ -392,7 +427,8 @@ def read_rigid_geometry(js_geometry, js_clump, arm_o, frameIndex, frameRestMatri
 
         # Sphere dem Mesh zuordnen (Parenting)
         sphere_obj.parent = mesh_o
-
+        
+    return vgs
     # MaterialDataPLG (muss vorher über rwinline erst importiert werden)
     
 
@@ -400,7 +436,7 @@ def read_json_rigid(js, use_connect):
     print("read_json_rigid-Func")
     js_clump = js["clump"]
     arm_o, boneNames, frames, hierarchy = make_armature_from_frames(js_clump["frames"], use_connect)    
-
+    vertexGroups = []
     for atomic in js_clump["atomics"]:
         frameIndex = atomic["frameIndex"] # frameIndex ist in diesem Kontext gleich dem BoneIndex
         geometryIndex = atomic["geometryIndex"]
@@ -415,7 +451,39 @@ def read_json_rigid(js, use_connect):
 
         # aktuelle geometry lesen und erstellen
         geometry = js_clump["geometries"][geometryIndex]
-        read_rigid_geometry(geometry, js_clump, arm_o, frameIndex, frameRestMatrix, boneNames[frameIndex], use_connect)
+        vgs = read_rigid_geometry(geometry, js_clump, arm_o, frameIndex, frameRestMatrix, boneNames[frameIndex], use_connect)
+        vertexGroups.append(vgs)
+        
+    # ----------------- Particle Effect Auto-Detection -------------------
+    if hasattr(bpy.context.scene, "particle_effects"):
+        used_frame_indices = set()  # Verarbeitetet Bone Indices merken
+        
+        for atomic in js_clump["atomics"]:
+            frame_index = atomic.get("frameIndex")
+            if frame_index in used_frame_indices:
+                continue  # Schon verarbeitet, skip
+            
+            extension = atomic.get("extension", {})
+            particle_std = extension.get("ParticleStandard", None)
+            
+            if particle_std and "Emitters" in particle_std:
+                for emitter in particle_std["Emitters"]:
+                    particle_texture = emitter.get("EmitterStandard", {}).get("ParticleTexture", {})
+                    texture_name = particle_texture.get("texture", "").lower()
+
+                    if "smoke10" in texture_name:
+                        effect_type = "SMOKE"
+                        new_effect = bpy.context.scene.particle_effects.add()
+                        new_effect.bone_index = str(frame_index)
+                        new_effect.effect_type = effect_type
+                        bpy.context.scene.particle_effects_index = len(bpy.context.scene.particle_effects) - 1
+
+                        print("[DEBUG] Particle Effect erkannt: BoneIndex={}, Type={}".format(new_effect.bone_index, effect_type))
+                        used_frame_indices.add(frame_index)  # Vermerken
+                        break  # Nur ein Eintrag pro atomic
+
+
+
 
 
 
@@ -626,6 +694,7 @@ def generate_frame_list(boneNamesSorted, hierarchy, restMatrices, userDatas, bon
         if frameIndex == 1:
 
             extension['hanimPLG']['numNodes'] = len(parents)
+            print("Bone -{} Parents: {}".format(nodeIds[frameIndex],parents))
             extension['hanimPLG']['parents'] = parents
             extension['hanimPLG']['nodes'] = []
             extension['hanimPLG']['flags'] = 0 #28672
@@ -641,34 +710,8 @@ def generate_frame_list(boneNamesSorted, hierarchy, restMatrices, userDatas, bon
                 node['nodeIndex'] = j
                 
                 extension['hanimPLG']['nodes'].append(node)
-
-            
-            if False:
-                parents = []
-                for i in range(1, len(hierarchy)):
-                    parent = hierarchy[i]
-                #  parent = parent - 1
-                    parents.append(parent)
-                    
-
-                matrixflags = generateMatrixFlags(parents)
-
-
-
-                extension['hanimPLG']['numNodes'] = len(parents)
-                extension['hanimPLG']['parents'] = parents
-                extension['hanimPLG']['nodes'] = []
-                extension['hanimPLG']['flags'] = 0 #28672
-                extension['hanimPLG']['keyFrameSize'] = 36
-
-                for j, parent2 in enumerate(parents):
-                    node = OrderedDict()
-                    node['flags'] = matrixflags[j]
-                    node['nodeID'] = nodeIds[j + 1]
-                    node['nodeIndex'] = j
-                    
-                    extension['hanimPLG']['nodes'].append(node)
-
+                
+        print("Bone-{} Extension: {}".format(nodeIds[frameIndex],extension))
         frame["extension"] = extension
 
         frameList.append(frame)
@@ -820,6 +863,11 @@ def get_bone_by_name_(bones, name):
     for bone in bones:
         if bone.name == name:
             return bone
+        
+def append_atomic(frameIndex,geometryIndex):
+    atomic = OrderedDict()
+    atomic["frameIndex"] = frameIndex
+    atomic["geometryIndex"] = geometryIndex
 
 def get_json_rigid(bone_type_data):
     print("get_json_rigid-Func")
@@ -925,12 +973,12 @@ def get_json_rigid(bone_type_data):
         frameRestMatrix = mat
 
         clump["geometries"].append(new_mesh_obj_to_json(mesh, frameRestMatrix.inverted()))
-        
+        # print("Geometrie-Data {}: {}".format(mesh, clump["geometries"])) # --Debug
         # add geometry to atomics
-        atomic = OrderedDict()
-        atomic["frameIndex"] = frameIndex
-        atomic["geometryIndex"] = geometryIndex
+        atomic = append_atomic(frameIndex,geometryIndex)
+
         clump["atomics"].append(atomic)
+        
         geometryIndex = geometryIndex + 1
     
 
@@ -979,6 +1027,48 @@ class ModelImporterJSON(Operator, ImportHelper):
         read_model(self.filepath)
         return {'FINISHED'}
     
+
+#-------------------------------------------------------------------------------------------------------------------------------------------
+#----------------------------------------------------------------Export Classes-------------------------------------------------------------
+
+class ModelExporterDFF(Operator, ExportHelper):
+    bl_idname = "export_model.rigid_dff"
+    bl_label = "Novator-Export-Dff (.dff)"
+    bl_description = "Exportiere ein Model im DFF-Format mit User Data PLG | "
+    filename_ext = ".dff"
+
+    def execute(self, context):
+        # Daten exportieren
+        bone_type_data = [
+            {"name": bone.bone_name, "type": bone.bone_type}
+            for bone in context.scene.bone_items
+        ]
+        if bone_type_data == []:
+            bone_type_data = None;
+        
+        #print("[DEBUG] Exporting with bone data: {}".format(bone_type_data))
+        write_model(self.filepath, bone_type_data)  # Deine Exportfunktion
+        return {'FINISHED'}
+
+class ModelExporterJSON(Operator, ExportHelper):
+    bl_idname = "export_model.rigid_json"
+    bl_label = "Novator-Export-Json (.json)"
+    filename_ext = ".json"
+    filter_glob = StringProperty(
+            default="*" + filename_ext,
+            options={'HIDDEN'},
+            )
+    def execute(self, context):
+        bone_type_data = [
+            {"name": bone.bone_name, "type": bone.bone_type}
+            for bone in context.scene.bone_items
+        ]
+        if bone_type_data == []:
+            bone_type_data = None;
+        
+        write_model(self.filepath, bone_type_data)
+        return {'FINISHED'}
+    
 #----------------------------------------------------------------------------------------------------------------------------------------------------------
 #----------------------------------------------------------------Novator Bone Structur-Handler-------------------------------------------------------------
 
@@ -1002,8 +1092,8 @@ class DynamicBoneListUIList(UIList):
 
     def draw_item(self, context, layout, data, item, icon, active_data, active_propname, index):
         if self.layout_type in {'DEFAULT', 'COMPACT'}:
-            layout.prop(item, "bone_name", text="")
-            layout.prop(item, "bone_type", text="")
+            layout.prop(item, "bone_name", text="Num")
+            layout.prop(item, "bone_type", text="Mat")
         elif self.layout_type in {'GRID'}:
             layout.alignment = 'CENTER'
 
@@ -1058,47 +1148,7 @@ class RemoveBoneItem(Operator):
             context.scene.bone_items.remove(index)
             context.scene.bone_active_index = min(index, len(context.scene.bone_items) - 1)
         return {'FINISHED'}
-
-#-------------------------------------------------------------------------------------------------------------------------------------------
-#----------------------------------------------------------------Export Classes-------------------------------------------------------------
-
-class ModelExporterDFF(Operator, ExportHelper):
-    bl_idname = "export_model.rigid_dff"
-    bl_label = "Novator-Export-Dff (.dff)"
-    bl_description = "Exportiere ein Model im DFF-Format mit User Data PLG | "
-    filename_ext = ".dff"
-
-    def execute(self, context):
-        # Daten exportieren
-        bone_type_data = [
-            {"name": bone.bone_name, "type": bone.bone_type}
-            for bone in context.scene.bone_items
-        ]
-        if bone_type_data == []:
-            bone_type_data = None;
-        
-        #print("[DEBUG] Exporting with bone data: {}".format(bone_type_data))
-        write_model(self.filepath, bone_type_data)  # Deine Exportfunktion
-        return {'FINISHED'}
-
-class ModelExporterJSON(Operator, ExportHelper):
-    bl_idname = "export_model.rigid_json"
-    bl_label = "Rigid-JSON-Model (.json)"
-    filename_ext = ".json"
-    filter_glob = StringProperty(
-            default="*" + filename_ext,
-            options={'HIDDEN'},
-            )
-    def execute(self, context):
-        bone_type_data = [
-            {"name": bone.bone_name, "type": bone.bone_type}
-            for bone in context.scene.bone_items
-        ]
-        if bone_type_data == []:
-            bone_type_data = None;
-        
-        write_model(self.filepath, bone_type_data)
-        return {'FINISHED'}
+    
 # ---------------------------------------------- Novator Spheren Generator --------------------------------------
 # ---------------------------------------------------------------------------------------------------------------
 
@@ -1179,6 +1229,88 @@ class SpherePanel(bpy.types.Panel):
 
         # Button für die Operator-Dialogbox
         layout.operator(CreateSphereOperator.bl_idname)
+
+
+# ---------------------------------------------- Novator Particle Menü ------------------------------------------
+# ---------------------------------------------------------------------------------------------------------------
+
+class ParticleEffectItem(PropertyGroup):
+    """Repräsentiert einen Partikeleffekt-Eintrag"""
+    bone_index = StringProperty(name="Bone Index", default="")
+    effect_type = EnumProperty(
+        name="Effekt",
+        items=[
+            ('SMOKE', "SMOKE", "Erzeugt eine Rauchwolke am Bone mit passendem Index")
+        ],
+        default='SMOKE'
+    )
+
+
+# UI-Liste
+class PARTICLE_UL_effects(UIList):
+    """UIList zur Anzeige der Partikeleffekte"""
+    bl_idname = "DYNAMIC_UL_particle_effect_list"
+
+    def draw_item(self, context, layout, data, item, icon, active_data, active_propname, index):
+        if self.layout_type in {'DEFAULT', 'COMPACT'}:
+            layout.prop(item, "bone_index", text="Index")
+            layout.prop(item, "effect_type", text="Type")
+        elif self.layout_type in {'GRID'}:
+            layout.alignment = 'CENTER'
+
+            
+# Panel mit Liste und Plus/Minus
+class PARTICLE_PT_tools(Panel):
+    """Panel zur Verwaltung der Partikeleffekte"""
+    bl_idname = "VIEW3D_PT_particle_manager"
+    bl_label = "Particle Tools"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = "Particle Tools"
+
+    def draw(self, context):
+        layout = self.layout
+
+        layout.label(text="Effekte:")
+        row = layout.row()
+        row.template_list(
+            "DYNAMIC_UL_particle_effect_list",
+            "",
+            context.scene, "particle_effects",
+            context.scene, "particle_effects_index"
+        )
+
+        row = layout.row()
+        row.operator("export_model.add_particle_effect", text="Add Effect", icon="PLUS")
+        row.operator("export_model.remove_particle_effect", text="Remove Effect", icon="X")
+
+
+# Add Operator
+class PARTICLE_OT_add_effect(Operator):
+    bl_idname = "export_model.add_particle_effect"
+    bl_label = "Add Particle Effect"
+
+    def execute(self, context):
+        new_effect = context.scene.particle_effects.add()
+        new_effect.bone_index = 0
+        new_effect.effect_type = 'SMOKE'
+        context.scene.particle_effects_index = len(context.scene.particle_effects) - 1
+        return {'FINISHED'}
+
+
+# Remove Operator
+class PARTICLE_OT_remove_effect(Operator):
+    bl_idname = "export_model.remove_particle_effect"
+    bl_label = "Remove Particle Effect"
+
+    def execute(self, context):
+        index = context.scene.particle_effects_index
+        if 0 <= index < len(context.scene.particle_effects):
+            context.scene.particle_effects.remove(index)
+            context.scene.particle_effects_index = min(index, len(context.scene.particle_effects) - 1)
+        return {'FINISHED'}
+
+
 
 
 # ---------------------------------------------- Register/ Unregister Classes -----------------------------------
@@ -1284,12 +1416,17 @@ def register():
             AddBoneItem,
             RemoveBoneItem,
             CreateSphereOperator,
-            SpherePanel
-            )
+            SpherePanel,
+            ParticleEffectItem,
+            PARTICLE_UL_effects,
+            PARTICLE_PT_tools,
+            PARTICLE_OT_add_effect,
+            PARTICLE_OT_remove_effect
+        )
         for cls in classes:
             print("[DEBUG] Registering class: {}".format(cls.__name__))
             safe_register_class(cls)
-        
+
         register_menu_functions()
     
     else:
@@ -1305,7 +1442,12 @@ def register():
             AddBoneItem,
             RemoveBoneItem,
             CreateSphereOperator,
-            SpherePanel
+            SpherePanel,
+            ParticleEffectItem,
+            PARTICLE_UL_effects,
+            PARTICLE_PT_tools,
+            PARTICLE_OT_add_effect,
+            PARTICLE_OT_remove_effect
         )
         for cls in custom_classes:
             print("[DEBUG] Registering class: {}".format(cls.__name__))
@@ -1320,7 +1462,16 @@ def register():
             bpy.types.Scene.bone_active_index = IntProperty(default=0)
             print("[DEBUG] Registered Scene.bone_active_index")
         
+        if not hasattr(bpy.types.Scene, "particle_effects"):
+            bpy.types.Scene.particle_effects = CollectionProperty(type=ParticleEffectItem)
+            print("[DEBUG] Registered Scene.particle_effects")
+
+        if not hasattr(bpy.types.Scene, "particle_effects_index"):
+            bpy.types.Scene.particle_effects_index = IntProperty(default=0)
+            print("[DEBUG] Registered Scene.particle_effects_index")
+        
         register_menu_functions()
+
 
 def unregister():
     print("[DEBUG] Starting unregister process")
@@ -1333,12 +1484,17 @@ def unregister():
             AddBoneItem,
             RemoveBoneItem,
             CreateSphereOperator,
-            SpherePanel
-            )
+            SpherePanel,
+            ParticleEffectItem,
+            PARTICLE_UL_effects,
+            PARTICLE_PT_tools,
+            PARTICLE_OT_add_effect,
+            PARTICLE_OT_remove_effect
+        )
         from bpy.utils import unregister_class
         for cls in reversed(classes):
             safe_unregister_class(cls)
-        
+
         unregister_menu_functions()
     
     else:
@@ -1353,7 +1509,15 @@ def unregister():
             del bpy.types.Scene.bone_active_index
             print("[DEBUG] Unregistered Scene.bone_active_index")
         
-        # Custom classes
+        if hasattr(bpy.types.Scene, "particle_effects"):
+            del bpy.types.Scene.particle_effects
+            print("[DEBUG] Unregistered Scene.particle_effects")
+
+
+        if hasattr(bpy.types.Scene, "particle_effect_index"):
+            del bpy.types.Scene.particle_effect_index
+            print("[DEBUG] Unregistered Scene.particle_effect_index")
+        
         custom_classes = (
             DynamicBoneItem,
             DynamicBoneListUIList,
@@ -1362,12 +1526,18 @@ def unregister():
             AddBoneItem,
             RemoveBoneItem,
             CreateSphereOperator,
-            SpherePanel
+            SpherePanel,
+            ParticleEffectItem,
+            PARTICLE_UL_effects,
+            PARTICLE_PT_tools,
+            PARTICLE_OT_add_effect,
+            PARTICLE_OT_remove_effect
         )
         for cls in custom_classes:
             safe_unregister_class(cls)
         
         unregister_menu_functions()
+
 
 # Novator Clipping Extension
 
@@ -1395,8 +1565,8 @@ def convert_to_js_external(binary_data):
     p = subprocess.Popen([get_converter_exe_location(),"--import"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     outs, errs = p.communicate(input=binary_data)
     
-    print("STDOUT:", outs)
-    print("STDERR:", errs)
+    #print("STDOUT:", outs)
+    #print("STDERR:", errs)
     
     return outs.decode('utf-8')
     

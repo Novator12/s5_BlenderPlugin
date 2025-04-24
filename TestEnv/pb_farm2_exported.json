@@ -62,52 +62,6 @@
                         ]
                     },
                     "hanimPLG": {
-                        "nodeID": 601,
-                        "numNodes": 40,
-                        "parents": [
-                            -1,
-                            0,
-                            0,
-                            2,
-                            2,
-                            0,
-                            1,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0
-                        ],
-                        "keyFrameSize": 36,
-                        "flags": 0,
                         "nodes": [
                             {
                                 "flags": 0,
@@ -309,6 +263,52 @@
                                 "nodeID": 200,
                                 "nodeIndex": 39
                             }
+                        ],
+                        "numNodes": 40,
+                        "flags": 0,
+                        "keyFrameSize": 36,
+                        "nodeID": 601,
+                        "parents": [
+                            -1,
+                            0,
+                            0,
+                            2,
+                            2,
+                            0,
+                            1,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0
                         ]
                     }
                 }
@@ -346,10 +346,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 600,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -386,10 +386,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 414,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -426,10 +426,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 413,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -466,10 +466,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 412,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -506,10 +506,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 411,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -546,10 +546,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 410,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -586,10 +586,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 409,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -626,10 +626,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 408,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -666,10 +666,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 407,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -706,10 +706,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 406,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -746,10 +746,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 405,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -786,10 +786,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 404,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -826,10 +826,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 403,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -866,10 +866,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 402,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -906,10 +906,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 401,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -946,10 +946,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 400,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -986,10 +986,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 316,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -1026,10 +1026,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 315,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -1066,10 +1066,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 303,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -1106,10 +1106,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 314,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -1146,10 +1146,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 304,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -1186,10 +1186,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 313,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -1226,10 +1226,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 306,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -1266,10 +1266,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 312,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -1306,10 +1306,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 311,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -1346,10 +1346,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 310,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -1386,10 +1386,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 305,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -1426,10 +1426,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 301,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -1466,10 +1466,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 308,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -1506,10 +1506,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 309,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -1546,10 +1546,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 302,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -1586,10 +1586,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 307,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -1626,10 +1626,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 300,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -1667,10 +1667,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 605,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -1707,10 +1707,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 602,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -1747,10 +1747,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 200,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -1787,10 +1787,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 604,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -1827,10 +1827,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 603,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             },
@@ -1867,10 +1867,10 @@
                         ]
                     },
                     "hanimPLG": {
-                        "keyFrameSize": 0,
                         "nodeID": 606,
-                        "flags": 0,
-                        "numNodes": 0
+                        "numNodes": 0,
+                        "keyFrameSize": 0,
+                        "flags": 0
                     }
                 }
             }
@@ -1878,19 +1878,474 @@
         "atomics": [
             {
                 "frameIndex": 40,
-                "geometryIndex": 0
+                "geometryIndex": 0,
+                "Flags": 5,
+                "UnknownInt1": 0,
+                "extension": {}
             },
             {
                 "frameIndex": 35,
-                "geometryIndex": 1
+                "geometryIndex": 1,
+                "Flags": 5,
+                "UnknownInt1": 0,
+                "extension": {
+                    "MaterialFXAtomic_EffectsEnabled": true
+                }
             },
             {
                 "frameIndex": 39,
-                "geometryIndex": 2
+                "geometryIndex": 2,
+                "Flags": 5,
+                "UnknownInt1": 0,
+                "extension": {
+                    "ParticleStandard": {
+                        "Emitters": [
+                            {
+                                "Matrix": null,
+                                "EmitterPropsId": 49328,
+                                "Rotate": {
+                                    "StartRotate": 0,
+                                    "EndRotate": 0,
+                                    "EndRotateRandom": 45,
+                                    "StartRotateRandom": 5
+                                },
+                                "AdvMultiTexCoords": null,
+                                "MaxParticlesPerBatch": 75,
+                                "AdvPointList": null,
+                                "AdvEmittingEmitter": null,
+                                "Tank": {
+                                    "UpdateFlags": -1,
+                                    "EmitterFlags": -1,
+                                    "SourceBlend": 2,
+                                    "DestinationBlend": 2,
+                                    "VertexAlphaBlending": true
+                                },
+                                "ParticleSize": {
+                                    "StartSize": {
+                                        "x": 50,
+                                        "y": 50
+                                    },
+                                    "StartSizeRandom": {
+                                        "x": 0,
+                                        "y": 0
+                                    },
+                                    "EndSize": {
+                                        "x": 300,
+                                        "y": 600
+                                    },
+                                    "EndSizeRandom": {
+                                        "x": 200,
+                                        "y": 400
+                                    }
+                                },
+                                "EmitterFlags": 127,
+                                "AdvMultiSize": {
+                                    "List": [
+                                        {
+                                            "Time": 0.2,
+                                            "MidSize": {
+                                                "x": 150,
+                                                "y": 200
+                                            },
+                                            "TimeBias": 0,
+                                            "MidSizeBias": {
+                                                "x": 100,
+                                                "y": 140
+                                            }
+                                        },
+                                        {
+                                            "Time": 0.5,
+                                            "MidSize": {
+                                                "x": 200,
+                                                "y": 300
+                                            },
+                                            "TimeBias": 0,
+                                            "MidSizeBias": {
+                                                "x": 100,
+                                                "y": 400
+                                            }
+                                        },
+                                        {
+                                            "Time": 0.75,
+                                            "MidSize": {
+                                                "x": 200,
+                                                "y": 500
+                                            },
+                                            "TimeBias": 0,
+                                            "MidSizeBias": {
+                                                "x": 200,
+                                                "y": 400
+                                            }
+                                        }
+                                    ]
+                                },
+                                "AdvSphere": null,
+                                "ParticlePropsId": 64672,
+                                "AdvMultiTexCoordsStep": {
+                                    "List": [
+                                        {
+                                            "TimeBias": 0,
+                                            "MidUV0": {
+                                                "u": 0.1,
+                                                "v": 0
+                                            },
+                                            "Time": 0.1,
+                                            "MidUV0Bias": {
+                                                "u": 0,
+                                                "v": 0
+                                            },
+                                            "MidUV1": {
+                                                "u": 0.2,
+                                                "v": 1
+                                            },
+                                            "MidUV1Bias": {
+                                                "u": 0,
+                                                "v": 0
+                                            }
+                                        },
+                                        {
+                                            "TimeBias": 0,
+                                            "MidUV0": {
+                                                "u": 0.2,
+                                                "v": 0
+                                            },
+                                            "Time": 0.2,
+                                            "MidUV0Bias": {
+                                                "u": 0,
+                                                "v": 0
+                                            },
+                                            "MidUV1": {
+                                                "u": 0.3,
+                                                "v": 1
+                                            },
+                                            "MidUV1Bias": {
+                                                "u": 0,
+                                                "v": 0
+                                            }
+                                        },
+                                        {
+                                            "TimeBias": 0,
+                                            "MidUV0": {
+                                                "u": 0.3,
+                                                "v": 0
+                                            },
+                                            "Time": 0.3,
+                                            "MidUV0Bias": {
+                                                "u": 0,
+                                                "v": 0
+                                            },
+                                            "MidUV1": {
+                                                "u": 0.4,
+                                                "v": 1
+                                            },
+                                            "MidUV1Bias": {
+                                                "u": 0,
+                                                "v": 0
+                                            }
+                                        },
+                                        {
+                                            "TimeBias": 0,
+                                            "MidUV0": {
+                                                "u": 0.4,
+                                                "v": 0
+                                            },
+                                            "Time": 0.4,
+                                            "MidUV0Bias": {
+                                                "u": 0,
+                                                "v": 0
+                                            },
+                                            "MidUV1": {
+                                                "u": 0.5,
+                                                "v": 1
+                                            },
+                                            "MidUV1Bias": {
+                                                "u": 0,
+                                                "v": 0
+                                            }
+                                        },
+                                        {
+                                            "TimeBias": 0,
+                                            "MidUV0": {
+                                                "u": 0.5,
+                                                "v": 0
+                                            },
+                                            "Time": 0.5,
+                                            "MidUV0Bias": {
+                                                "u": 0,
+                                                "v": 0
+                                            },
+                                            "MidUV1": {
+                                                "u": 0.6,
+                                                "v": 1
+                                            },
+                                            "MidUV1Bias": {
+                                                "u": 0,
+                                                "v": 0
+                                            }
+                                        },
+                                        {
+                                            "TimeBias": 0,
+                                            "MidUV0": {
+                                                "u": 0.6,
+                                                "v": 0
+                                            },
+                                            "Time": 0.6,
+                                            "MidUV0Bias": {
+                                                "u": 0,
+                                                "v": 0
+                                            },
+                                            "MidUV1": {
+                                                "u": 0.7,
+                                                "v": 1
+                                            },
+                                            "MidUV1Bias": {
+                                                "u": 0,
+                                                "v": 0
+                                            }
+                                        },
+                                        {
+                                            "TimeBias": 0,
+                                            "MidUV0": {
+                                                "u": 0.7,
+                                                "v": 0
+                                            },
+                                            "Time": 0.7,
+                                            "MidUV0Bias": {
+                                                "u": 0,
+                                                "v": 0
+                                            },
+                                            "MidUV1": {
+                                                "u": 0.8,
+                                                "v": 1
+                                            },
+                                            "MidUV1Bias": {
+                                                "u": 0,
+                                                "v": 0
+                                            }
+                                        },
+                                        {
+                                            "TimeBias": 0,
+                                            "MidUV0": {
+                                                "u": 0.8,
+                                                "v": 0
+                                            },
+                                            "Time": 0.8,
+                                            "MidUV0Bias": {
+                                                "u": 0,
+                                                "v": 0
+                                            },
+                                            "MidUV1": {
+                                                "u": 0.90000004,
+                                                "v": 1
+                                            },
+                                            "MidUV1Bias": {
+                                                "u": 0,
+                                                "v": 0
+                                            }
+                                        }
+                                    ]
+                                },
+                                "TextureCoordinates": {
+                                    "StartUV1": {
+                                        "x": 0.1,
+                                        "y": 1
+                                    },
+                                    "EndUV0": {
+                                        "x": 0.90000004,
+                                        "y": 0
+                                    },
+                                    "EndUV1": {
+                                        "x": 1,
+                                        "y": 1
+                                    },
+                                    "StartUV0": {
+                                        "x": 0,
+                                        "y": 0
+                                    },
+                                    "StartUV1Random": {
+                                        "x": 0,
+                                        "y": 0
+                                    },
+                                    "EndUV0Random": {
+                                        "x": 0,
+                                        "y": 0
+                                    },
+                                    "StartUV0Random": {
+                                        "x": 0,
+                                        "y": 0
+                                    },
+                                    "EndUV1Random": {
+                                        "x": 0,
+                                        "y": 0
+                                    }
+                                },
+                                "AdvMultiColor": {
+                                    "List": [
+                                        {
+                                            "Time": 0.1,
+                                            "MidColor": {
+                                                "alpha": 127.5,
+                                                "green": 38,
+                                                "blue": 38,
+                                                "red": 38
+                                            },
+                                            "TimeBias": 0,
+                                            "MidColorBias": {
+                                                "alpha": 0,
+                                                "green": 2,
+                                                "blue": 2,
+                                                "red": 2
+                                            }
+                                        },
+                                        {
+                                            "Time": 0.25,
+                                            "MidColor": {
+                                                "alpha": 127.5,
+                                                "green": 38,
+                                                "blue": 38,
+                                                "red": 38
+                                            },
+                                            "TimeBias": 0,
+                                            "MidColorBias": {
+                                                "alpha": 0,
+                                                "green": 0,
+                                                "blue": 0,
+                                                "red": 0
+                                            }
+                                        },
+                                        {
+                                            "Time": 0.5,
+                                            "MidColor": {
+                                                "alpha": 51,
+                                                "green": 55.000004,
+                                                "blue": 55.000004,
+                                                "red": 55.000004
+                                            },
+                                            "TimeBias": 0,
+                                            "MidColorBias": {
+                                                "alpha": 0,
+                                                "green": 0,
+                                                "blue": 0,
+                                                "red": 0
+                                            }
+                                        }
+                                    ]
+                                },
+                                "EmitterStandard": {
+                                    "EmitterSize": {
+                                        "z": 0.5,
+                                        "x": 0.5,
+                                        "y": 0.5
+                                    },
+                                    "NumParticlesPerEmissionRandom": 1,
+                                    "InitialDirection": {
+                                        "z": 32,
+                                        "x": 0,
+                                        "y": 0
+                                    },
+                                    "Seed": 0,
+                                    "InitialVelocityRandom": 100,
+                                    "MaxParticles": 75,
+                                    "ParticleTexture": {
+                                        "UnusedInt1": 0,
+                                        "textureAlpha": "",
+                                        "texture": "smoke10",
+                                        "FilterAddressing": 4358,
+                                        "extension": {}
+                                    },
+                                    "NumParticlesPerEmission": 5,
+                                    "Color": {
+                                        "alpha": 255,
+                                        "green": 255,
+                                        "blue": 255,
+                                        "red": 128
+                                    },
+                                    "TimeBetweenEmissionsRandom": 0.33333334,
+                                    "ParticleLifeRandom": 0.33333334,
+                                    "Force": {
+                                        "z": -108.756935,
+                                        "x": 50.71419,
+                                        "y": -5.2453665e-06
+                                    },
+                                    "EmitterPosition": {
+                                        "z": 0,
+                                        "x": 0,
+                                        "y": 0
+                                    },
+                                    "TextureCoordinates": [
+                                        {
+                                            "x": 0,
+                                            "y": 0
+                                        },
+                                        {
+                                            "x": 1,
+                                            "y": 1
+                                        },
+                                        {
+                                            "x": 1.33e-42,
+                                            "y": 1.309e-42
+                                        },
+                                        {
+                                            "x": 1.345e-42,
+                                            "y": 1.28e-42
+                                        }
+                                    ],
+                                    "ParticleRotation": 0,
+                                    "InitialVelocity": 200,
+                                    "ParticleLife": 2,
+                                    "ParticleSize": {
+                                        "z": -2.3509886e-38,
+                                        "x": 1,
+                                        "y": 1
+                                    },
+                                    "InitialDirectionRandom": {
+                                        "z": 0.02,
+                                        "x": 2,
+                                        "y": 2
+                                    },
+                                    "TimeBetweenEmissions": 0.5
+                                },
+                                "AdvCircle": null,
+                                "Color": {
+                                    "StartColorRandom": {
+                                        "alpha": 0,
+                                        "green": 0,
+                                        "blue": 0,
+                                        "red": 0
+                                    },
+                                    "EndColor": {
+                                        "alpha": 25.5,
+                                        "green": 69,
+                                        "blue": 69,
+                                        "red": 69
+                                    },
+                                    "StartColor": {
+                                        "alpha": 127.5,
+                                        "green": 38,
+                                        "blue": 38,
+                                        "red": 38
+                                    },
+                                    "EndColorRandom": {
+                                        "alpha": 0,
+                                        "green": 0,
+                                        "blue": 0,
+                                        "red": 0
+                                    }
+                                }
+                            }
+                        ],
+                        "Flags": 3
+                    }
+                }
             },
             {
                 "frameIndex": 1,
-                "geometryIndex": 3
+                "geometryIndex": 3,
+                "Flags": 5,
+                "UnknownInt1": 0,
+                "extension": {
+                    "MaterialFXAtomic_EffectsEnabled": true
+                }
             }
         ],
         "geometries": [
@@ -1899,12 +2354,7 @@
                 "numVertices": 209,
                 "morphTargets": [
                     {
-                        "sphere": {
-                            "x": 7.62939453125e-06,
-                            "y": 1.967071533203125,
-                            "z": -3.6306304931640625,
-                            "radius": 462.04132080078125
-                        },
+                        "has_vertices": 1,
                         "normals": [
                             {
                                 "x": 0.0,
@@ -2952,7 +3402,7 @@
                                 "z": -0.06616412848234177
                             }
                         ],
-                        "has_vertices": 1,
+                        "has_normals": 1,
                         "vertices": [
                             {
                                 "x": -27.765945434570312,
@@ -4000,7 +4450,12 @@
                                 "z": 235.41162109375
                             }
                         ],
-                        "has_normals": 1
+                        "sphere": {
+                            "x": 7.62939453125e-06,
+                            "y": 1.967071533203125,
+                            "z": -3.6306304931640625,
+                            "radius": 462.04132080078125
+                        }
                     }
                 ],
                 "textureCoordinates": [
@@ -5509,10 +5964,21 @@
                             "g": 255,
                             "b": 255
                         },
+                        "UnknownInt1": 0,
+                        "UnknownInt2": 237627844,
+                        "SurfaceProps": {
+                            "specular": 0,
+                            "ambient": 1,
+                            "diffuse": 1
+                        },
+                        "extension": {},
                         "textures": [
                             {
                                 "texture": "PB_Farm2",
-                                "textureAlpha": ""
+                                "textureAlpha": "",
+                                "FilterAddressing": 4358,
+                                "UnusedInt1": 0,
+                                "extension": {}
                             }
                         ]
                     }
@@ -5523,12 +5989,7 @@
                 "numVertices": 230,
                 "morphTargets": [
                     {
-                        "sphere": {
-                            "x": 134.75230407714844,
-                            "y": -213.80819702148438,
-                            "z": -4.999999873689376e-05,
-                            "radius": 798.8756103515625
-                        },
+                        "has_vertices": 1,
                         "normals": [
                             {
                                 "x": 0.0,
@@ -6681,7 +7142,7 @@
                                 "z": 1.0
                             }
                         ],
-                        "has_vertices": 1,
+                        "has_normals": 1,
                         "vertices": [
                             {
                                 "x": 382.0008544921875,
@@ -7834,7 +8295,12 @@
                                 "z": -4.999999873689376e-05
                             }
                         ],
-                        "has_normals": 1
+                        "sphere": {
+                            "x": 134.75230407714844,
+                            "y": -213.80819702148438,
+                            "z": -4.999999873689376e-05,
+                            "radius": 798.8756103515625
+                        }
                     }
                 ],
                 "textureCoordinates": [
@@ -9547,10 +10013,21 @@
                             "g": 255,
                             "b": 255
                         },
+                        "UnknownInt1": 0,
+                        "UnknownInt2": 237627844,
+                        "SurfaceProps": {
+                            "specular": 0,
+                            "ambient": 1,
+                            "diffuse": 1
+                        },
+                        "extension": {},
                         "textures": [
                             {
                                 "texture": "XB_Decals1",
-                                "textureAlpha": ""
+                                "textureAlpha": "",
+                                "FilterAddressing": 4358,
+                                "UnusedInt1": 0,
+                                "extension": {}
                             }
                         ]
                     }
@@ -9561,22 +10038,28 @@
                 "numVertices": 0,
                 "morphTargets": [
                     {
+                        "has_vertices": 1,
+                        "normals": [],
+                        "has_normals": 1,
+                        "vertices": [],
                         "sphere": {
                             "x": 0.0,
                             "y": 0.0,
                             "z": 0.0,
                             "radius": 0.0
-                        },
-                        "normals": [],
-                        "has_vertices": 1,
-                        "vertices": [],
-                        "has_normals": 1
+                        }
                     }
                 ],
                 "textureCoordinates": [
                     []
                 ],
-                "format": 65591,
+                "format": 0,
+                "extension": {
+                    "BinMeshPLG": {
+                        "Meshes": [],
+                        "Flags": 0
+                    }
+                },
                 "triangles": [],
                 "numTris": 0,
                 "materials": []
@@ -9586,12 +10069,7 @@
                 "numVertices": 2250,
                 "morphTargets": [
                     {
-                        "sphere": {
-                            "x": 0.0,
-                            "y": 63.24980163574219,
-                            "z": 358.9661560058594,
-                            "radius": 646.1220703125
-                        },
+                        "has_vertices": 1,
                         "normals": [
                             {
                                 "x": -0.999420166015625,
@@ -20844,7 +21322,7 @@
                                 "z": 0.0
                             }
                         ],
-                        "has_vertices": 1,
+                        "has_normals": 1,
                         "vertices": [
                             {
                                 "x": -144.08981323242188,
@@ -32097,7 +32575,12 @@
                                 "z": 180.95669555664062
                             }
                         ],
-                        "has_normals": 1
+                        "sphere": {
+                            "x": 0.0,
+                            "y": 63.24980163574219,
+                            "z": 358.9661560058594,
+                            "radius": 646.1220703125
+                        }
                     }
                 ],
                 "textureCoordinates": [
@@ -59082,10 +59565,21 @@
                             "g": 255,
                             "b": 255
                         },
+                        "UnknownInt1": 0,
+                        "UnknownInt2": 237627844,
+                        "SurfaceProps": {
+                            "specular": 0,
+                            "ambient": 1,
+                            "diffuse": 1
+                        },
+                        "extension": {},
                         "textures": [
                             {
                                 "texture": "PB_Farm2",
-                                "textureAlpha": ""
+                                "textureAlpha": "",
+                                "FilterAddressing": 4358,
+                                "UnusedInt1": 0,
+                                "extension": {}
                             }
                         ]
                     }
