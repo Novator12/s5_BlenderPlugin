@@ -80,7 +80,7 @@
                 "nodeIndex": 0
               },
               {
-                "flags": "2",
+                "flags": "Unknown",
                 "nodeID": 601,
                 "nodeIndex": 1
               },
@@ -3947,7 +3947,16 @@
                   ],
                   "ParticleTexture": {
                     "texture": "smoke10",
+                    "TexPadding": [
+                      0
+                    ],
                     "textureAlpha": "",
+                    "TextureAlphaPadding": [
+                      0,
+                      183,
+                      81,
+                      184
+                    ],
                     "FilterAddressing": 4358,
                     "UnusedInt1": 0,
                     "extension": {}
@@ -9090,7 +9099,17 @@
             "textures": [
               {
                 "texture": "XB_Decals1",
+                "TexPadding": [
+                  0,
+                  0
+                ],
                 "textureAlpha": "",
+                "TextureAlphaPadding": [
+                  0,
+                  7,
+                  46,
+                  196
+                ],
                 "FilterAddressing": 4358,
                 "UnusedInt1": 0,
                 "extension": {}
@@ -9102,7 +9121,16 @@
                   "Type": "DualTexture",
                   "Texture1": {
                     "texture": "XB_Decals1_snow",
+                    "TexPadding": [
+                      0
+                    ],
                     "textureAlpha": "",
+                    "TextureAlphaPadding": [
+                      0,
+                      116,
+                      28,
+                      196
+                    ],
                     "FilterAddressing": 4358,
                     "UnusedInt1": 0,
                     "extension": {}
@@ -9790,7 +9818,17 @@
             "textures": [
               {
                 "texture": "greenSlime",
+                "TexPadding": [
+                  0,
+                  0
+                ],
                 "textureAlpha": "",
+                "TextureAlphaPadding": [
+                  0,
+                  183,
+                  81,
+                  184
+                ],
                 "FilterAddressing": 4358,
                 "UnusedInt1": 0,
                 "extension": {}
@@ -10118,7 +10156,17 @@
             "textures": [
               {
                 "texture": "greenSlime",
+                "TexPadding": [
+                  0,
+                  0
+                ],
                 "textureAlpha": "",
+                "TextureAlphaPadding": [
+                  0,
+                  183,
+                  81,
+                  184
+                ],
                 "FilterAddressing": 4358,
                 "UnusedInt1": 0,
                 "extension": {}
@@ -10671,7 +10719,16 @@
             "textures": [
               {
                 "texture": "pb_alchemist2",
+                "TexPadding": [
+                  0,
+                  0,
+                  0
+                ],
                 "textureAlpha": "pb_alchemist2alpha",
+                "TextureAlphaPadding": [
+                  0,
+                  0
+                ],
                 "FilterAddressing": 4358,
                 "UnusedInt1": 0,
                 "extension": {}
@@ -10696,7 +10753,17 @@
             "textures": [
               {
                 "texture": "greenSlime",
+                "TexPadding": [
+                  0,
+                  0
+                ],
                 "textureAlpha": "",
+                "TextureAlphaPadding": [
+                  0,
+                  183,
+                  81,
+                  184
+                ],
                 "FilterAddressing": 4358,
                 "UnusedInt1": 0,
                 "extension": {}
@@ -11078,7 +11145,16 @@
             "textures": [
               {
                 "texture": "pb_alchemist2",
+                "TexPadding": [
+                  0,
+                  0,
+                  0
+                ],
                 "textureAlpha": "pb_alchemist2alpha",
+                "TextureAlphaPadding": [
+                  0,
+                  0
+                ],
                 "FilterAddressing": 4358,
                 "UnusedInt1": 0,
                 "extension": {}
@@ -13068,7 +13144,16 @@
             "textures": [
               {
                 "texture": "pb_alchemist2",
+                "TexPadding": [
+                  0,
+                  0,
+                  0
+                ],
                 "textureAlpha": "pb_alchemist2alpha",
+                "TextureAlphaPadding": [
+                  0,
+                  0
+                ],
                 "FilterAddressing": 4358,
                 "UnusedInt1": 0,
                 "extension": {}
@@ -169330,7 +169415,18 @@
             "textures": [
               {
                 "texture": "PB_Alchemist2",
+                "TexPadding": [
+                  0,
+                  0,
+                  0
+                ],
                 "textureAlpha": "",
+                "TextureAlphaPadding": [
+                  0,
+                  183,
+                  81,
+                  184
+                ],
                 "FilterAddressing": 4358,
                 "UnusedInt1": 0,
                 "extension": {}
@@ -169342,7 +169438,19 @@
                   "Type": "DualTexture",
                   "Texture1": {
                     "texture": "PB_snow1",
+                    "TexPadding": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ],
                     "textureAlpha": "",
+                    "TextureAlphaPadding": [
+                      0,
+                      162,
+                      152,
+                      67
+                    ],
                     "FilterAddressing": 4358,
                     "UnusedInt1": 0,
                     "extension": {}
@@ -180325,5 +180433,6 @@
       }
     ],
     "extension": {}
-  }
+  },
+  "BuildNum": 10
 }
