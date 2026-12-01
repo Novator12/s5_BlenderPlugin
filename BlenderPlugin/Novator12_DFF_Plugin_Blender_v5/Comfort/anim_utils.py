@@ -1,3 +1,4 @@
+import heapq
 import math
 import os
 import re
@@ -286,6 +287,71 @@ def insert_posebone_keys(pb: bpy.types.PoseBone, frame: float):
     pb.keyframe_insert(data_path="scale", frame=frame)
 
 
+def make_posebone_quaternion_compatible(pb: bpy.types.PoseBone, previous_quaternion):
+    current_quaternion = pb.rotation_quaternion.copy()
+    if previous_quaternion is not None:
+        current_quaternion.make_compatible(previous_quaternion)
+        pb.rotation_quaternion = current_quaternion
+    return current_quaternion.copy()
+
+
+def collect_action_fcurves(action: bpy.types.Action) -> list:
+    fcurves = []
+    seen = set()
+
+    def append_fcurve(fcurve):
+        if fcurve is None:
+            return
+        pointer = getattr(fcurve, "as_pointer", None)
+        key = pointer() if callable(pointer) else id(fcurve)
+        if key in seen:
+            return
+        seen.add(key)
+        fcurves.append(fcurve)
+
+    try:
+        for fcurve in action.fcurves:
+            append_fcurve(fcurve)
+    except Exception:
+        pass
+
+    try:
+        slots = list(getattr(action, "slots", []))
+        for layer in getattr(action, "layers", []):
+            for strip in getattr(layer, "strips", []):
+                if slots:
+                    for slot in slots:
+                        try:
+                            channelbag = strip.channelbag(slot)
+                        except Exception:
+                            continue
+                        if channelbag:
+                            for fcurve in getattr(channelbag, "fcurves", []):
+                                append_fcurve(fcurve)
+                else:
+                    try:
+                        channelbag = strip.channelbag(action_slot=None)
+                    except Exception:
+                        channelbag = None
+                    if channelbag:
+                        for fcurve in getattr(channelbag, "fcurves", []):
+                            append_fcurve(fcurve)
+    except Exception:
+        pass
+
+    return fcurves
+
+
+def set_action_keyframe_interpolation(action: bpy.types.Action, interpolation: str = "LINEAR"):
+    for fcurve in collect_action_fcurves(action):
+        for keyframe in getattr(fcurve, "keyframe_points", []):
+            keyframe.interpolation = interpolation
+        try:
+            fcurve.update()
+        except Exception:
+            pass
+
+
 def action_name_from_source(source_name: str) -> str:
     base_name = os.path.splitext(os.path.basename(source_name or "Animation"))[0]
     return base_name or "Animation"
@@ -562,6 +628,41 @@ def vec_to_s5_json(v: mu.Vector) -> dict:
     return {"x": float(v.x), "y": float(v.y), "z": float(v.z)}
 
 
+def build_hierarchical_keyframes(track_entries: list[list[dict]], start_prev_keyframe: int) -> list[dict]:
+    keyframes = []
+    last_indices = {}
+
+    def append_key(track_idx: int, key_index: int):
+        entry = dict(track_entries[track_idx][key_index])
+        entry["PrevKeyFrame"] = start_prev_keyframe if key_index == 0 else last_indices[track_idx]
+        entry["NodeId"] = track_idx
+        keyframes.append(entry)
+        last_indices[track_idx] = len(keyframes) - 1
+
+    # RenderWare initializes interpolation with the first two keys of every
+    # node. Remaining keys are streamed by the time of their preceding key.
+    for key_index in range(2):
+        for track_idx, entries in enumerate(track_entries):
+            if key_index < len(entries):
+                append_key(track_idx, key_index)
+
+    pending = []
+    for track_idx, entries in enumerate(track_entries):
+        if len(entries) > 2:
+            heapq.heappush(pending, (float(entries[1]["Time"]), track_idx, 2))
+
+    while pending:
+        _previous_time, track_idx, key_index = heapq.heappop(pending)
+        append_key(track_idx, key_index)
+
+        next_key_index = key_index + 1
+        entries = track_entries[track_idx]
+        if next_key_index < len(entries):
+            heapq.heappush(pending, (float(entries[key_index]["Time"]), track_idx, next_key_index))
+
+    return keyframes
+
+
 def get_posebone_local_anim_matrix(arm_ob: bpy.types.Object, pb: bpy.types.PoseBone) -> mu.Matrix:
     rest_local = get_bone_rest_local_matrix(arm_ob, pb.name)
     return rest_local @ pb.matrix_basis.copy()
@@ -634,14 +735,21 @@ def build_converter_track_for_bone(
         raise RuntimeError(f"PoseBone nicht gefunden: {bone.name}")
 
     track = []
-    pose_bone.rotation_mode = "QUATERNION"
+    previous_rotation = None
     for frame in frames:
         set_scene_frame(scene, frame)
         bpy.context.view_layer.update()
 
+        # Sample Blender's evaluated pose in the bone's existing rotation
+        # mode. Changing the mode here makes Euler F-curves inactive and also
+        # leaves the user's rig in a different state after export. The ANM
+        # representation can still be produced from the evaluated matrix.
         local_anim_matrix = get_posebone_local_anim_matrix(arm_ob, pose_bone)
         location = local_anim_matrix.to_translation()
         rotation = local_anim_matrix.to_quaternion()
+        if previous_rotation is not None:
+            rotation.make_compatible(previous_rotation)
+        previous_rotation = rotation.copy()
 
         track.append({
             "time": float((frame - base_frame) / fps),

@@ -13,12 +13,14 @@ from .Comfort.anim_utils import (
     determine_fps,
     ensure_armature_active,
     insert_posebone_keys,
+    make_posebone_quaternion_compatible,
     parse_animation_data,
     posebone_set_from_local_matrix,
     s5_quat_to_blender,
     s5_time_to_frame,
     set_action_anim_fps,
     set_action_anim_format,
+    set_action_keyframe_interpolation,
     set_scene_frame,
     store_imported_animation_metadata,
 )
@@ -149,11 +151,15 @@ def apply_unit_tracks_to_armature(
             continue
 
         pose_bone.rotation_mode = "QUATERNION"
+        previous_quaternion = None
         for key in tracks[track_index]:
             frame = s5_time_to_frame(float(key["time"]), scene.render.fps)
             set_scene_frame(scene, frame)
             posebone_set_from_local_matrix(arm_ob, pose_bone, key["matrix"])
+            previous_quaternion = make_posebone_quaternion_compatible(pose_bone, previous_quaternion)
             insert_posebone_keys(pose_bone, frame)
+
+    set_action_keyframe_interpolation(action, "LINEAR")
 
     try:
         action_frame_end = max(0, int(round(action.frame_range[1] - action.frame_range[0])))

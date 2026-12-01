@@ -10,6 +10,7 @@ from bpy.types import Operator
 from bpy_extras.io_utils import ExportHelper
 
 from .Comfort.anim_utils import (
+    build_hierarchical_keyframes,
     build_converter_track_for_bone,
     collect_armature_actions,
     collect_keyed_frames_for_bone,
@@ -300,8 +301,6 @@ def build_animation_export_json(
             })
         track_entries.append(entries)
 
-    keyframes = []
-    last_indices = []
     start_prev_keyframe = resolve_start_prev_keyframe_value(
         arm_ob=arm_ob,
         action=action,
@@ -309,24 +308,7 @@ def build_animation_export_json(
         root_id=root_id,
         bone_count=len(track_entries),
     )
-
-    for entries in track_entries:
-        if not entries:
-            continue
-        start_entry = dict(entries[0])
-        start_entry["PrevKeyFrame"] = start_prev_keyframe
-        keyframes.append(start_entry)
-        last_indices.append(len(keyframes) - 1)
-
-    for track_idx, entries in enumerate(track_entries):
-        if not entries:
-            continue
-        prev_key_index = last_indices[track_idx]
-        for entry in entries[1:]:
-            out_entry = dict(entry)
-            out_entry["PrevKeyFrame"] = prev_key_index
-            keyframes.append(out_entry)
-            prev_key_index = len(keyframes) - 1
+    keyframes = build_hierarchical_keyframes(track_entries, start_prev_keyframe)
 
     return {
         "$schema": "https://github.com/mcb5637/S5Converter/raw/refs/heads/master/schema.json",
