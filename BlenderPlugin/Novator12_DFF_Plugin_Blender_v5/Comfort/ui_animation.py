@@ -4,7 +4,6 @@ from bpy.app.handlers import persistent
 from bpy.types import Operator, Panel
 
 from .anim_utils import (
-    ensure_action_anim_format,
     ensure_action_stashed_in_muted_nla,
     parse_action_anim_fps,
     parse_action_start_prev_keyframe,
@@ -13,7 +12,6 @@ from .constants import (
     ACTION_ANIM_FPS_PROP,
     ACTION_ANIM_FORMAT_PROP,
     ACTION_START_PREV_KEYFRAME_PROP,
-    DEFAULT_ANIM_FORMAT,
     DEFAULT_S5_FPS,
     DEFAULT_START_PREV_KEYFRAME,
 )
@@ -178,7 +176,6 @@ class ACTION_PT_animation_fps(Panel):
             row = col.row(align=True)
             row.label(text="Animation:")
             row.label(text=action.name)
-            ensure_action_anim_format(action, DEFAULT_ANIM_FORMAT)
             col.prop(action, ACTION_ANIM_FPS_PROP, text="FPS", slider=False)
             col.prop(action, ACTION_ANIM_FORMAT_PROP, text="Anim-Type")
             col.prop(action, ACTION_START_PREV_KEYFRAME_PROP, text="Start-Prev-Keyframe", slider=False)

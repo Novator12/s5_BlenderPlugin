@@ -167,8 +167,15 @@ def convert_json_to_anm_external(js: dict, anm_path: str):
         print("[S5Converter stderr]")
         print(stderr_text)
 
-    try:
-        with open(anm_path, "wb") as outfile:
-            outfile.write(outs)
-    except BrokenPipeError as exc:
-        print("[ERROR] BrokenPipe beim Schreiben in Datei {}: {}".format(anm_path, exc))
+    if process.returncode != 0:
+        raise RuntimeError(
+            "S5Converter export failed with exit code {}: {}".format(
+                process.returncode,
+                stderr_text or "no stderr output",
+            )
+        )
+    if not outs:
+        raise RuntimeError("S5Converter export lieferte keine ANM-Daten (0 Bytes stdout).")
+
+    with open(anm_path, "wb") as outfile:
+        outfile.write(outs)
