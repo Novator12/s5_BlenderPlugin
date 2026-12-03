@@ -1,11 +1,16 @@
 import bpy
 
-from bpy.props import CollectionProperty, EnumProperty, IntProperty, StringProperty
+from bpy.props import CollectionProperty, EnumProperty, IntProperty, PointerProperty, StringProperty
 
 from ..building_anm_export import BuildingAnmExportOperator
 from ..building_anm_import import BuildingAnmImportOperator
 from ..building_model_export import BuildingExportOperator
 from ..building_model_import import BuildingImportOperator
+from .armature_tools import (
+    ARMATURE_OT_repair_s5_hierarchy,
+    ARMATURE_OT_validate_s5_hierarchy,
+    ARMATURE_PT_s5_tools,
+)
 from .constants import (
     ACTION_ANIM_FPS_PROP,
     ACTION_ANIM_FORMAT_PROP,
@@ -84,6 +89,9 @@ CLASSES = (
     UnitAnmExportOperator,
     ACTION_OT_apply_animation_fps,
     ACTION_PT_animation_fps,
+    ARMATURE_OT_validate_s5_hierarchy,
+    ARMATURE_OT_repair_s5_hierarchy,
+    ARMATURE_PT_s5_tools,
     BoneMappingItem,
     BoneMappingList,
     BoneMappingPanel,
@@ -230,6 +238,13 @@ def register_properties():
     bpy.types.Scene.s5_bin_mesh_report = StringProperty(name="BinMesh Report", default="")
     bpy.types.Scene.s5_uv_validation_report = StringProperty(name="UV Validation Report", default="")
 
+    bpy.types.WindowManager.s5_hierarchy_validation_armature = PointerProperty(
+        type=bpy.types.Armature, options={"SKIP_SAVE"},
+    )
+    bpy.types.WindowManager.s5_hierarchy_validation_report = StringProperty(
+        name="Hierarchy Validation Report", options={"SKIP_SAVE"},
+    )
+
     bpy.types.Action.s5_anim_fps = StringProperty(name="FPS", default=str(DEFAULT_S5_FPS))
     bpy.types.Action.s5_anim_format = EnumProperty(name="Anim-Type", items=ANIM_FORMAT_ITEMS, default=DEFAULT_ANIM_FORMAT)
     bpy.types.Action.s5_export_name = StringProperty(name="Export-Name", default="")
@@ -237,6 +252,9 @@ def register_properties():
 
 
 def unregister_properties():
+    del bpy.types.WindowManager.s5_hierarchy_validation_report
+    del bpy.types.WindowManager.s5_hierarchy_validation_armature
+
     for attr in (
         "bone_items",
         "bone_active_index",
