@@ -30,6 +30,20 @@ DEFAULT_PARTICLE_TEXTURE_PADDING = {
     "TextureAlphaPadding": [0, 98, 95, 97],
 }
 DEFAULT_PARTICLE_SIZE_SERI_MISSTAKE = -2130706433
+BUILDING_FRAME_EFFECTS_PROP = "s5_building_frame_effects"
+
+
+def get_building_frame_effects(armature, atomic_material_fx_data, particle_data_map):
+    # A repaired armature stores the reindexed payload on the object, so Undo and save/reopen
+    # keep the effect data in step with the bone names and the Scene's frame-index fields.
+    stored_data = armature.get(BUILDING_FRAME_EFFECTS_PROP)
+    if stored_data is None:
+        return atomic_material_fx_data, particle_data_map
+    atomic_data, particle_data = json.loads(stored_data)
+    return (
+        {int(index): data for index, data in atomic_data.items()},
+        {int(index): data for index, data in particle_data.items()},
+    )
 
 
 def vector_to_js_triplet(vector):
@@ -970,6 +984,9 @@ def build_building_export_json(
     include_geometry_texture_coordinates=True,
 ):
     armature_object = resolve_armature_for_export(context)
+    atomic_material_fx_data, particle_data_map = get_building_frame_effects(
+        armature_object, atomic_material_fx_data, particle_data_map,
+    )
     armature_state = collect_armature_export_state(armature_object)
 
     bone_names_sorted = armature_state["bone_names_sorted"]
