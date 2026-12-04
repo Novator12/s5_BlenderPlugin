@@ -109,72 +109,90 @@ def collect_unit_armature_export_state(armature_object):
         bpy.ops.object.mode_set(mode="OBJECT")
 
 
+def _stored_node_indices(nodes):
+    return {
+        node["nodeID"]: node["nodeIndex"]
+        for node in (nodes or [])
+        if isinstance(node, dict)
+        and isinstance(node.get("nodeID"), int)
+        and isinstance(node.get("nodeIndex"), int)
+        and node["nodeIndex"] >= 0
+    }
+
+
 def _build_unit_hanim_nodes(node_ids, hierarchy, root_hanim_nodes=None, root_hanim_parents=None):
-    if root_hanim_nodes:
-        node_id_to_frame_index = {}
-        for frame_index, node_id in enumerate(node_ids):
-            if node_id != -1 and node_id not in node_id_to_frame_index:
-                node_id_to_frame_index[node_id] = frame_index
-
-        frame_index_to_node_index = {}
-        for node_entry in root_hanim_nodes:
-            node_id = node_entry.get("nodeID")
-            node_index = node_entry.get("nodeIndex")
-            frame_index = node_id_to_frame_index.get(node_id)
-            if frame_index is None or node_index is None:
-                continue
-            frame_index_to_node_index[frame_index] = int(node_index)
-
-        if frame_index_to_node_index:
-            preserved_nodes = []
-            for node_entry in root_hanim_nodes:
-                preserved_nodes.append({
-                    "flags": dict(node_entry.get("flags", {})),
-                    "nodeID": node_entry.get("nodeID"),
-                    "nodeIndex": node_entry.get("nodeIndex"),
-                })
-            return preserved_nodes, root_hanim_parents, frame_index_to_node_index
-
-    frame_index_to_node_index = {}
-    node_entries = []
-
+    frames_by_id = {}
     for frame_index, node_id in enumerate(node_ids):
-        if node_id == -1:
-            continue
-        node_index = len(node_entries)
-        frame_index_to_node_index[frame_index] = node_index
-        node_entries.append({
-            "frame_index": frame_index,
-            "nodeID": node_id,
-        })
+        if node_id != -1:
+            if node_id in frames_by_id:
+                raise RuntimeError(f"Unit-Export: HAnim-Node-ID {node_id} ist mehrfach vergeben.")
+            frames_by_id[node_id] = frame_index
 
+    original_indices = _stored_node_indices(root_hanim_nodes)
+    original_ids_by_index = {index: node_id for node_id, index in original_indices.items()}
+    has_original_tree = (
+        isinstance(root_hanim_parents, list)
+        and len(original_indices) == len(root_hanim_nodes or []) == len(root_hanim_parents)
+        and set(original_ids_by_index) == set(range(len(original_indices)))
+        and all(isinstance(parent, int) and -1 <= parent < len(original_indices) for parent in root_hanim_parents)
+    )
+    if has_original_tree and original_indices.keys() == frames_by_id.keys():
+        return root_hanim_nodes, root_hanim_parents, {
+            frame_index: original_indices[node_id] for node_id, frame_index in frames_by_id.items()
+        }
+
+    def parent_frame_for_node(node_id, frame_index):
+        if has_original_tree and node_id in original_indices:
+            # Preserve the imported HAnim parent override. If an intermediate
+            # node was deleted, connect to its nearest surviving HAnim ancestor.
+            index = original_indices[node_id]
+            seen = {index}
+            while (parent_index := root_hanim_parents[index]) != -1:
+                if parent_index in seen:
+                    raise RuntimeError("Unit-Export: Gespeicherte HAnim-Hierarchie enthält einen Zyklus.")
+                parent_id = original_ids_by_index[parent_index]
+                if parent_id in frames_by_id:
+                    return frames_by_id[parent_id]
+                seen.add(parent_index)
+                index = parent_index
+
+        # New nodes and rigs without usable imported metadata follow the live
+        # Blender frame hierarchy, skipping frames with no HAnim node.
+        parent_frame = hierarchy[frame_index]
+        while parent_frame != -1 and node_ids[parent_frame] == -1:
+            parent_frame = hierarchy[parent_frame]
+        return parent_frame
+
+    children_by_parent = {}
+    for node_id in sorted(frames_by_id, key=lambda node_id: original_indices.get(node_id, float("inf"))):
+        frame_index = frames_by_id[node_id]
+        parent_frame = parent_frame_for_node(node_id, frame_index)
+        children_by_parent.setdefault(parent_frame, []).append(frame_index)
+
+    nodes = []
     parents = []
-    children = {entry["frame_index"]: [] for entry in node_entries}
-    for entry in node_entries:
-        frame_index = entry["frame_index"]
-        parent_frame_index = hierarchy[frame_index]
-        if parent_frame_index in frame_index_to_node_index:
-            children[parent_frame_index].append(frame_index)
+    frame_index_to_node_index = {}
 
-    formatted_nodes = []
-    for entry in node_entries:
-        frame_index = entry["frame_index"]
-        parent_frame_index = hierarchy[frame_index]
-        parent_node_index = frame_index_to_node_index.get(parent_frame_index, -1)
-        parents.append(parent_node_index)
+    def append_children(parent_frame, parent_index):
+        children = children_by_parent.get(parent_frame, [])
+        for frame_index in children:
+            node_index = len(nodes)
+            frame_index_to_node_index[frame_index] = node_index
+            nodes.append({
+                "flags": {
+                    "HasChildren": frame_index in children_by_parent,
+                    "LastSibling": frame_index == children[-1],
+                },
+                "nodeID": node_ids[frame_index],
+                "nodeIndex": node_index,
+            })
+            parents.append(parent_index)
+            append_children(frame_index, node_index)
 
-        sibling_frames = children.get(parent_frame_index, [])
-        last_sibling = True if not sibling_frames else sibling_frames[-1] == frame_index
-        formatted_nodes.append({
-            "flags": {
-                "HasChildren": len(children.get(frame_index, [])) > 0,
-                "LastSibling": last_sibling,
-            },
-            "nodeID": entry["nodeID"],
-            "nodeIndex": frame_index_to_node_index[frame_index],
-        })
-
-    return formatted_nodes, parents, frame_index_to_node_index
+    append_children(-1, -1)
+    if len(frame_index_to_node_index) != len(frames_by_id):
+        raise RuntimeError("Unit-Export: HAnim-Hierarchie enthält einen Zyklus oder nicht erreichbare Bones.")
+    return nodes, parents, frame_index_to_node_index
 
 
 def build_unit_frame_entries(
@@ -224,9 +242,9 @@ def build_unit_frame_entries(
         )
 
         extension = OrderedDict()
-        if frame_index != 0:
+        if frame_index != 0 and node_id != -1:
             if hanim_data_entries[frame_index] is not None:
-                extension["hanimPLG"] = hanim_data_entries[frame_index]
+                extension["hanimPLG"] = dict(hanim_data_entries[frame_index], nodeID=node_id)
             else:
                 extension["hanimPLG"] = {
                     "flags": {
@@ -466,7 +484,57 @@ def _pack_unit_bone_indices(node_indices):
     )
 
 
-def _collect_unit_skin_payload(mesh_object, bone_names_sorted, frame_index_to_node_index, rest_matrices, hierarchy):
+def _remap_unit_skin_split_data(split_data, original_indices, used_node_indices, mesh_name):
+    remap = split_data.get("MeshBoneRemapIndices")
+    mesh_runs = split_data.get("MeshBoneRLECount")
+    runs = split_data.get("MeshBoneRLE")
+    error = f"Unit-Export: Skin-SplitData von '{mesh_name}' kann nicht auf das geänderte Rig übertragen werden"
+    if not all(isinstance(values, list) for values in (remap, mesh_runs, runs)):
+        raise RuntimeError(f"{error}. Die gespeicherten Tabellen sind unvollständig.")
+    if len(mesh_runs) % 2 or len(runs) % 2:
+        raise RuntimeError(f"{error}. Ungültige Run-Length-Tabelle.")
+    if any(not -1 <= index < len(remap) for index in original_indices):
+        raise RuntimeError(f"{error}. Ungültiger ursprünglicher Bone-Index.")
+    if any(original_indices[index] == -1 for index in used_node_indices):
+        raise RuntimeError(f"{error}. Ein neuer Bone mit Gewichten fehlt in der ursprünglichen Aufteilung.")
+
+    new_by_original = {old: new for new, old in enumerate(original_indices) if old != -1}
+    new_mesh_runs = []
+    new_runs = []
+    for offset, count in zip(mesh_runs[::2], mesh_runs[1::2]):
+        if not 0 <= offset <= offset + count <= len(runs) // 2:
+            raise RuntimeError(f"{error}. Ein Mesh verweist auf ungültige Runs.")
+        mesh_nodes = set()
+        for run in range(offset, offset + count):
+            start, length = runs[2 * run:2 * run + 2]
+            if not 0 <= start <= start + length <= len(remap):
+                raise RuntimeError(f"{error}. Ein Run verweist auf ungültige Bones.")
+            mesh_nodes.update(new_by_original[i] for i in range(start, start + length) if i in new_by_original)
+
+        # Each run stores a consecutive range of global indices. Local
+        # palette slots stay attached to the same bones after compaction.
+        first_run = len(new_runs) // 2
+        for index in sorted(mesh_nodes):
+            if len(new_runs) // 2 > first_run and new_runs[-2] + new_runs[-1] == index:
+                new_runs[-1] += 1
+            else:
+                new_runs.extend((index, 1))
+        new_mesh_runs.extend((first_run, len(new_runs) // 2 - first_run))
+    if any(value > 255 for value in new_mesh_runs + new_runs):
+        raise RuntimeError(f"{error}. Die neuen Runs überschreiten das Byte-Limit.")
+
+    return dict(
+        split_data,
+        MeshBoneRemapIndices=[remap[index] if index != -1 else 255 for index in original_indices],
+        MeshBoneRLECount=new_mesh_runs,
+        MeshBoneRLE=new_runs,
+    )
+
+
+def _collect_unit_skin_payload(
+    mesh_object, bone_names_sorted, frame_index_to_node_index, rest_matrices, hierarchy,
+    original_node_indices_by_frame=None,
+):
     stored_skin_payload = json_loads_or_default(mesh_object.get("s5_skin_plg", "null"), {})
     if not isinstance(stored_skin_payload, dict):
         stored_skin_payload = {}
@@ -519,9 +587,15 @@ def _collect_unit_skin_payload(mesh_object, bone_names_sorted, frame_index_to_no
         stored_skin_matrices = []
 
     skin_to_bone_matrices = []
+    matrix_template_indices = []
     for frame_index, node_index in sorted(frame_index_to_node_index.items(), key=lambda item: item[1]):
         world_matrix = accumulate_rest_matrix(rest_matrices, hierarchy, frame_index)
-        matrix_template = stored_skin_matrices[node_index] if 0 <= node_index < len(stored_skin_matrices) else None
+        template_index = (
+            node_index if original_node_indices_by_frame is None
+            else original_node_indices_by_frame.get(frame_index, -1)
+        )
+        matrix_template_indices.append(template_index)
+        matrix_template = stored_skin_matrices[template_index] if 0 <= template_index < len(stored_skin_matrices) else None
         skin_to_bone_matrices.append(_matrix_to_skin_matrix(world_matrix.inverted(), matrix_template))
 
     skin_payload = {
@@ -534,12 +608,28 @@ def _collect_unit_skin_payload(mesh_object, bone_names_sorted, frame_index_to_no
 
     stored_split_data = stored_skin_payload.get("SplitData")
     if isinstance(stored_split_data, dict):
+        has_split_tables = any(
+            stored_split_data.get(key)
+            for key in ("MeshBoneRemapIndices", "MeshBoneRLECount", "MeshBoneRLE")
+        )
+        if has_split_tables and matrix_template_indices != list(range(len(stored_skin_matrices))):
+            if original_node_indices_by_frame is None:
+                raise RuntimeError(
+                    f"Unit-Export: Die ursprünglichen HAnim-Indizes für die Skin-SplitData "
+                    f"von '{mesh_object.name}' fehlen."
+                )
+            stored_split_data = _remap_unit_skin_split_data(
+                stored_split_data, matrix_template_indices, used_node_indices, mesh_object.name
+            )
         skin_payload["SplitData"] = stored_split_data
 
     return skin_payload
 
 
-def build_unit_geometry_payload(mesh_object, bone_names_sorted, frame_index_to_node_index, rest_matrices, hierarchy):
+def build_unit_geometry_payload(
+    mesh_object, bone_names_sorted, frame_index_to_node_index, rest_matrices, hierarchy,
+    original_node_indices_by_frame=None,
+):
     vertex_count = len(mesh_object.data.vertices)
     payload = OrderedDict()
 
@@ -574,6 +664,7 @@ def build_unit_geometry_payload(mesh_object, bone_names_sorted, frame_index_to_n
             frame_index_to_node_index,
             rest_matrices,
             hierarchy,
+            original_node_indices_by_frame,
         ),
     }
     if GEOMETRY_USER_DATA_PROP in mesh_object:
@@ -612,6 +703,11 @@ def build_unit_export_json(context):
     rest_matrices = armature_state["rest_matrices"]
     hanim_data_entries = armature_state["hanim_data_entries"]
     node_ids = armature_state["node_ids"]
+    original_indices = _stored_node_indices(armature_state["root_hanim_nodes"])
+    original_node_indices_by_frame = (
+        {frame: original_indices[node_id] for frame, node_id in enumerate(node_ids) if node_id in original_indices}
+        if original_indices else None
+    )
 
     frame_entries, frame_index_to_node_index = build_unit_frame_entries(
         hierarchy,
@@ -637,6 +733,7 @@ def build_unit_export_json(context):
                 frame_index_to_node_index,
                 rest_matrices,
                 hierarchy,
+                original_node_indices_by_frame,
             )
         )
         atomics.append(build_unit_atomic_entry(mesh_object, geometry_index))
