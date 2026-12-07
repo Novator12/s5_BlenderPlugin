@@ -1,6 +1,15 @@
 import json
 
 
+def infer_secondary_texture_type(texture_name):
+    name = texture_name.casefold()
+    if "spec" in name:
+        return "SPEC"
+    if "snow" in name:
+        return "SNOW"
+    return "AUTO"
+
+
 def write_geometry_tool_metadata(scene, geometry_data, mesh_object, empty_geometry=False, bone_index=None):
     geometry_items = getattr(scene, "geometry_tool_items", None)
     if geometry_items is None:
@@ -54,7 +63,8 @@ def write_geometry_tool_metadata(scene, geometry_data, mesh_object, empty_geomet
         fx_type = fx_data.get("Type", "")
         if fx_type == "DualTexture":
             material_entry.dual_tex = True
-            material_entry.snow_texture = (fx_data.get("Texture1") or {}).get("texture", "No data")
+            material_entry.snow_texture = (fx_data.get("Texture1") or {}).get("texture") or "No data"
+            material_entry.secondary_texture_type = infer_secondary_texture_type(material_entry.snow_texture)
         elif fx_type == "UVTransformMat":
             material_entry.uv_trans = True
             material_entry.snow_texture = "UVTransformMat"

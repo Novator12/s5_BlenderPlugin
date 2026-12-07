@@ -50,7 +50,17 @@ class GeometryMaterialRecord(PropertyGroup):
     ambient: BoolProperty(name="Ambient", default=True)
     specular: BoolProperty(name="Specular", default=False)
     diffuse: BoolProperty(name="Diffuse", default=True)
-    snow_texture: StringProperty(name="Snow Texture", default="No data")
+    # Keep the stored property name for existing .blend files.
+    snow_texture: StringProperty(name="Second Texture", default="No data")
+    secondary_texture_type: EnumProperty(
+        name="Second Texture Type",
+        items=(
+            ("AUTO", "Auto", "Detect Spec or Snow from the second texture name"),
+            ("SNOW", "Snow", "Use alpha blending for the second texture"),
+            ("SPEC", "Spec", "Use additive blending for the second texture"),
+        ),
+        default="AUTO",
+    )
     texture_alpha: StringProperty(name="Texture Alpha", default="")
 
 
