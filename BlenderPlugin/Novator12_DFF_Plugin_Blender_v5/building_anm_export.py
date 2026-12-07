@@ -24,8 +24,9 @@ from .Comfort.anim_utils import (
     restore_action_after_export,
     vec_to_s5_json,
 )
-from .Comfort.constants import DEFAULT_S5_FPS
+from .Comfort.constants import ALIGN_ANIMATION_TRACKS_PROP, DEFAULT_S5_FPS
 from .Comfort.io_utils import convert_json_to_anm_external
+from .building_model_export import get_building_animation_hanim
 
 
 MIN_ANIM_NODE_ID = 600
@@ -238,6 +239,28 @@ def resolve_export_root_id(arm_ob: bpy.types.Object, filepath: str) -> int:
     return root_id
 
 
+def collect_building_model_animation_bones(armature, root_id, align):
+    root = find_bone_by_node_id(armature, root_id)
+    if root is None:
+        raise RuntimeError(f"HAnim root {root_id} is missing from the rig.")
+    allowed_ids = collect_subtree_node_ids(root)
+    nodes, _parents = get_building_animation_hanim(armature, align)
+    return [
+        find_bone_by_node_id(armature, node["nodeID"])
+        for node in sorted(nodes, key=lambda node: node["nodeIndex"])
+        if node["nodeID"] in allowed_ids
+    ]
+
+
+def collect_building_export_animation_bones(armature, root_id):
+    if armature.get(ALIGN_ANIMATION_TRACKS_PROP):
+        return collect_building_model_animation_bones(armature, root_id, align=True)
+    root = find_bone_by_node_id(armature, root_id)
+    if root is None:
+        raise RuntimeError(f"Root-Bone für NodeID {root_id} nicht im Rig gefunden.")
+    return collect_animation_bones_from_hanim(armature, root) or collect_anim_bones_for_building(root)
+
+
 def build_animation_export_json(
     arm_ob: bpy.types.Object,
     root_id: int,
@@ -247,14 +270,7 @@ def build_animation_export_json(
     fps: int,
     source_name: str,
 ) -> dict:
-    root_bone = find_bone_by_node_id(arm_ob, root_id)
-    if not root_bone:
-        raise RuntimeError(f"Root-Bone für NodeID {root_id} nicht im Rig gefunden.")
-
-    anim_bones = collect_animation_bones_from_hanim(arm_ob, root_bone)
-    if not anim_bones:
-        anim_bones = collect_anim_bones_for_building(root_bone)
-
+    anim_bones = collect_building_export_animation_bones(arm_ob, root_id)
     if not anim_bones:
         raise RuntimeError(f"Keine animierbaren Bones unter Root {root_id} gefunden.")
 

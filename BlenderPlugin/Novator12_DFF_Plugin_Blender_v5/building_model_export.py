@@ -13,7 +13,7 @@ from bpy_extras.io_utils import ExportHelper
 
 from .Comfort.io_utils import save_building_model_payload
 from .Comfort.bin_mesh_utils import empty_bin_mesh, validate_bin_mesh
-from .Comfort.constants import SPHERE_EXPORT_CENTER_PROP, SPHERE_EXPORT_RADIUS_PROP
+from .Comfort.constants import ALIGN_ANIMATION_TRACKS_PROP, SPHERE_EXPORT_CENTER_PROP, SPHERE_EXPORT_RADIUS_PROP
 from .Comfort.geometry_materials import sync_geometry_tool_materials
 from .Comfort.geometry_tool_metadata import infer_secondary_texture_type
 from .Comfort.mesh_utils import build_geometry_format, collect_texture_coordinates
@@ -695,6 +695,68 @@ def _build_building_hanim_hierarchy(node_ids, hierarchy, export_order):
     return nodes, parents
 
 
+def get_building_animation_hanim(armature, align=False):
+    bones = [armature.data.bones[name] for name in determine_bone_names_sorted(armature)]
+    node_ids = [bone_name_to_node_id(bone.name) for bone in bones]
+    frame_indices = [extract_index_from_frame_name(bone.name) for bone in bones]
+    if frame_indices != list(range(len(bones))):
+        raise RuntimeError("Repair the frame numbering in Armature Tools before checking animation tracks.")
+    numbered_ids = [node_id for node_id in node_ids if node_id != -1]
+    if len(set(numbered_ids)) != len(numbered_ids):
+        raise RuntimeError("Multiple bones share the same HAnim NodeID.")
+    hierarchy = [extract_index_from_frame_name(bone.parent.name) if bone.parent else -1 for bone in bones]
+    if not align:
+        order = determine_export_order(node_ids, hierarchy)
+        return _build_building_hanim_hierarchy(node_ids, hierarchy, order)
+
+    # HAnim only includes numbered frames. Connect across unnumbered helpers.
+    parent_by_id = {}
+    for node_id, parent in zip(node_ids, hierarchy):
+        if node_id == -1:
+            continue
+        while parent != -1 and node_ids[parent] == -1:
+            parent = hierarchy[parent]
+        parent_by_id[node_id] = node_ids[parent] if parent != -1 else -1
+
+    # Reuse an imported table when its indices and parents still match this rig.
+    for bone in bones:
+        stored = bone.get("hanimData", bone.get("hanimPLG"))
+        if not hasattr(stored, "to_dict"):
+            continue
+        stored = stored.to_dict()
+        nodes = stored.get("nodes") or []
+        parents = stored.get("parents") or []
+        order = [node.get("nodeID") for node in nodes]
+        if len(order) != len(numbered_ids) or set(order) != set(numbered_ids):
+            continue
+        if [node.get("nodeIndex") for node in nodes] != list(range(len(order))):
+            continue
+        indices = {node_id: index for index, node_id in enumerate(order)}
+        expected = [indices.get(parent_by_id[node_id], -1) for node_id in order]
+        if parents == expected and all(parent < index for index, parent in enumerate(parents)):
+            return nodes, parents
+
+    children = {}
+    for node_id, parent_id in parent_by_id.items():
+        children.setdefault(parent_id, []).append(node_id)
+    nodes, parents = [], []
+
+    def append_children(parent_id, parent_index):
+        siblings = children.get(parent_id, [])
+        for node_id in siblings:
+            index = len(nodes)
+            nodes.append({
+                "nodeID": node_id,
+                "nodeIndex": index,
+                "flags": {"HasChildren": node_id in children, "LastSibling": node_id == siblings[-1]},
+            })
+            parents.append(parent_index)
+            append_children(node_id, index)
+
+    append_children(-1, -1)
+    return nodes, parents
+
+
 def _find_building_hanim_root_frame(node_ids, hierarchy, export_order):
     ordered_frame_indices = []
     seen_frames = set()
@@ -758,10 +820,14 @@ def build_frame_extension(frame_index, node_id, user_data, bone_type_data, hanim
     return extension
 
 
-def build_building_frame_entries(bone_names_sorted, hierarchy, rest_matrices, user_data_entries, bone_type_data, hanim_data_entries):
+def build_building_frame_entries(bone_names_sorted, hierarchy, rest_matrices, user_data_entries, bone_type_data, hanim_data_entries, hanim_layout=None):
     node_ids = [bone_name_to_node_id(bone_name) for bone_name in bone_names_sorted]
-    export_order = determine_export_order(node_ids, hierarchy)
-    hanim_nodes, hanim_parents = _build_building_hanim_hierarchy(node_ids, hierarchy, export_order)
+    if hanim_layout is None:
+        export_order = determine_export_order(node_ids, hierarchy)
+        hanim_nodes, hanim_parents = _build_building_hanim_hierarchy(node_ids, hierarchy, export_order)
+    else:
+        hanim_nodes, hanim_parents = hanim_layout
+        export_order = [node["nodeID"] for node in hanim_nodes]
     root_frame_index = _find_building_hanim_root_frame(node_ids, hierarchy, export_order)
 
     frame_entries = []
@@ -1008,6 +1074,10 @@ def build_building_export_json(
     hierarchy = armature_state["hierarchy"]
     rest_matrices = armature_state["rest_matrices"]
 
+    hanim_layout = None
+    if armature_object.get(ALIGN_ANIMATION_TRACKS_PROP):
+        hanim_layout = get_building_animation_hanim(armature_object, align=True)
+
     clump = OrderedDict()
     clump["frames"] = build_building_frame_entries(
         bone_names_sorted,
@@ -1016,6 +1086,7 @@ def build_building_export_json(
         armature_state["user_data_entries"],
         bone_type_data,
         armature_state["hanim_data_entries"],
+        hanim_layout,
     )
     clump["atomics"] = []
     clump["geometries"] = []
