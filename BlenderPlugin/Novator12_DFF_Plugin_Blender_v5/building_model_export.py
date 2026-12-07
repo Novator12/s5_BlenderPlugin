@@ -15,6 +15,7 @@ from .Comfort.io_utils import save_building_model_payload
 from .Comfort.bin_mesh_utils import empty_bin_mesh, validate_bin_mesh
 from .Comfort.constants import SPHERE_EXPORT_CENTER_PROP, SPHERE_EXPORT_RADIUS_PROP
 from .Comfort.geometry_materials import sync_geometry_tool_materials
+from .Comfort.geometry_tool_metadata import infer_secondary_texture_type
 from .Comfort.mesh_utils import build_geometry_format, collect_texture_coordinates
 from .particle_effects_data import PARTICLE_EFFECT_LUT
 from .Comfort.transform_utils import (
@@ -223,6 +224,17 @@ def _resolve_geometry_entry_mesh_object(entry, armature_object=None):
     return mesh_object
 
 
+def _dual_texture_blend_modes(material_entry):
+    texture_type = _entry_value(material_entry, "secondary_texture_type", "AUTO")
+    if texture_type == "AUTO":
+        texture_type = infer_secondary_texture_type(_entry_value(material_entry, "snow_texture", ""))
+    if texture_type == "SPEC":
+        return "rwBLENDONE", "rwBLENDONE"
+    if texture_type == "SNOW":
+        return "rwBLENDSRCALPHA", "rwBLENDINVSRCALPHA"
+    return None
+
+
 def _build_material_fx_extension(material_entry):
     extension = OrderedDict()
 
@@ -250,6 +262,9 @@ def _build_material_fx_extension(material_entry):
         }
         extension["MaterialUVAnim"] = {"Name": ["13 - Default"]}
     elif _entry_value(material_entry, "dual_tex", False):
+        src_blend_mode, dst_blend_mode = _dual_texture_blend_modes(material_entry) or (
+            "rwBLENDSRCALPHA", "rwBLENDINVSRCALPHA"
+        )
         extension["MaterialFXMat"] = {
             "Data1": {
                 "Type": "DualTexture",
@@ -269,8 +284,8 @@ def _build_material_fx_extension(material_entry):
                 "Texture2": None,
                 "Coefficient": None,
                 "FrameBufferAlpha": None,
-                "SrcBlendMode": "rwBLENDSRCALPHA",
-                "DstBlendMode": "rwBLENDINVSRCALPHA",
+                "SrcBlendMode": src_blend_mode,
+                "DstBlendMode": dst_blend_mode,
             },
             "Data2": {
                 "Type": "None",
@@ -1096,6 +1111,7 @@ def collect_building_scene_export_payload(scene):
                     "uv_trans": mat.uv_trans,
                     "dual_tex": mat.dual_tex,
                     "snow_texture": mat.snow_texture,
+                    "secondary_texture_type": mat.secondary_texture_type,
                     "texture_alpha": mat.texture_alpha,
                 }
                 for mat in geo.materials

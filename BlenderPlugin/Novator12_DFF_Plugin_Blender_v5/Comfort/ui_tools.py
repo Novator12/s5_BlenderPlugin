@@ -691,7 +691,9 @@ def _draw_geometry_materials(layout, entry, entry_index, status):
         lighting.prop(material, "specular", toggle=True)
         lighting.prop(material, "diffuse", toggle=True)
 
-        material_box.prop(material, "snow_texture", text="Snow Texture")
+        secondary_texture = material_box.split(factor=0.72, align=True)
+        secondary_texture.prop(material, "snow_texture")
+        secondary_texture.prop(material, "secondary_texture_type", text="")
         material_box.prop(material, "texture_alpha", text="Texture Alpha")
 
 

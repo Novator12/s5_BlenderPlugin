@@ -2,6 +2,7 @@ import json
 import os
 
 from collections import OrderedDict
+from itertools import zip_longest
 
 import bpy
 
@@ -9,6 +10,7 @@ from bpy.props import EnumProperty, StringProperty
 from bpy.types import Operator
 from bpy_extras.io_utils import ExportHelper
 
+from .Comfort.bin_mesh_utils import empty_bin_mesh, validate_bin_mesh
 from .Comfort.constants import (
     ATOMIC_EXTENSION_PROP,
     ATOMIC_FRAME_INDEX_PROP,
@@ -27,8 +29,16 @@ from .Comfort.constants import (
     UNIT_ATOMIC_ORDER_PROP,
     UNIT_NORMAL_ATTRIBUTE,
 )
+from .building_model_export import (
+    _build_material_fx_extension,
+    _build_texture_payload,
+    _collect_triangles,
+    _dual_texture_blend_modes,
+    _geometry_payload_has_material_fx,
+)
+from .Comfort.geometry_materials import is_empty_geometry_entry, resolve_geometry_mesh_object
 from .Comfort.io_utils import save_building_model_payload
-from .Comfort.json_utils import json_loads_or_default
+from .Comfort.json_utils import json_loads_or_default, list_or_empty, mapping_or_empty, nested_mapping
 from .Comfort.mesh_utils import build_geometry_format, collect_texture_coordinates
 from .Comfort.transform_utils import (
     accumulate_rest_matrix,
@@ -340,35 +350,82 @@ def _collect_unit_triangles(mesh_object):
         except Exception:
             pass
 
-    triangles = []
-    for polygon in mesh_object.data.polygons:
-        triangle = OrderedDict()
-        triangle["v1"] = polygon.vertices[0]
-        triangle["v2"] = polygon.vertices[1]
-        triangle["v3"] = polygon.vertices[2]
-        triangle["materialId"] = int(getattr(polygon, "material_index", 0))
-        triangles.append(triangle)
-    return triangles
+    return _collect_triangles(mesh_object, strict=False)
 
 
 def _material_prop(material, key, default):
     return material.get(key, default) if material is not None else default
 
 
-def _build_unit_material_payloads(mesh_object):
+def _apply_geometry_material(payload, entry):
+    if entry is None:
+        return payload
+
+    textures = list_or_empty(payload.get("textures"))
+    texture = mapping_or_empty(textures[0]) if textures else {}
+    texture_name = entry.name.strip()
+    # Unit import uses "Unknown" in Geometry Tools for an untextured material.
+    if not textures and texture_name == "Unknown":
+        texture_name = ""
+    if texture:
+        if texture_name:
+            texture["texture"] = texture_name
+        texture["textureAlpha"] = entry.texture_alpha
+    elif texture_name:
+        payload["textures"] = [_build_texture_payload(entry)]
+
+    surface_props = mapping_or_empty(payload.get("SurfaceProps"))
+    for key in ("ambient", "specular", "diffuse"):
+        enabled = getattr(entry, key)
+        if key not in surface_props or bool(surface_props[key]) != enabled:
+            surface_props[key] = int(enabled)
+    payload["SurfaceProps"] = surface_props
+
+    extension = mapping_or_empty(payload.get("extension"))
+    fx_data = nested_mapping(extension, "MaterialFXMat", "Data1")
+    current_type = fx_data.get("Type")
+    if entry.uv_trans:
+        desired_type = "UVTransformMat"
+    elif entry.dual_tex:
+        desired_type = "DualTexture"
+    else:
+        desired_type = None
+
+    if desired_type != current_type and (
+        desired_type or current_type in {"UVTransformMat", "DualTexture"}
+    ):
+        extension.pop("MaterialFXMat", None)
+        extension.pop("MaterialUVAnim", None)
+        extension.update(_build_material_fx_extension(entry))
+        fx_data = nested_mapping(extension, "MaterialFXMat", "Data1")
+    if desired_type == "DualTexture":
+        if entry.snow_texture != "No data":
+            secondary_texture = mapping_or_empty(fx_data.get("Texture1"))
+            if secondary_texture:
+                secondary_texture["texture"] = entry.snow_texture
+            else:
+                fx_data["Texture1"] = _build_material_fx_extension(entry)["MaterialFXMat"]["Data1"]["Texture1"]
+        blend_modes = _dual_texture_blend_modes(entry)
+        if blend_modes is not None:
+            fx_data["SrcBlendMode"], fx_data["DstBlendMode"] = blend_modes
+    payload["extension"] = extension
+
+    return payload
+
+
+def _build_unit_material_payloads(mesh_object, geometry_entry=None):
+    geometry_materials = geometry_entry.materials if geometry_entry is not None else ()
     materials = []
-    for material in mesh_object.data.materials:
-        if material is None:
+    scene_materials = (slot.material for slot in mesh_object.material_slots)
+    for material, entry in zip_longest(scene_materials, geometry_materials):
+        if material is None and entry is None:
             continue
 
-        raw_template = material.get(MATERIAL_PAYLOAD_PROP)
-        if raw_template:
-            try:
-                material_payload = json.loads(raw_template, object_pairs_hook=OrderedDict)
-                materials.append(material_payload)
-                continue
-            except Exception:
-                pass
+        raw_template = _material_prop(material, MATERIAL_PAYLOAD_PROP, None)
+        material_payload = json_loads_or_default(raw_template, None)
+        if isinstance(material_payload, dict):
+            materials.append(_apply_geometry_material(material_payload, entry))
+            continue
 
         material_payload = OrderedDict()
         material_payload["color"] = {"alpha": 255, "red": 255, "green": 255, "blue": 255}
@@ -418,7 +475,7 @@ def _build_unit_material_payloads(mesh_object):
         material_payload["extension"] = extension
 
         texture = OrderedDict()
-        texture_name = _material_prop(material, TEXTURE_NAME_PROP, material.name)
+        texture_name = _material_prop(material, TEXTURE_NAME_PROP, getattr(material, "name", ""))
         texture_alpha = _material_prop(material, TEXTURE_ALPHA_PROP, "")
         texture["texture"] = texture_name
         texture["textureAlpha"] = texture_alpha
@@ -437,7 +494,7 @@ def _build_unit_material_payloads(mesh_object):
             texture["TexPadding"] = [0, 0]
 
         material_payload["textures"] = [texture]
-        materials.append(material_payload)
+        materials.append(_apply_geometry_material(material_payload, entry))
 
     return materials
 
@@ -628,7 +685,7 @@ def _collect_unit_skin_payload(
 
 def build_unit_geometry_payload(
     mesh_object, bone_names_sorted, frame_index_to_node_index, rest_matrices, hierarchy,
-    original_node_indices_by_frame=None,
+    original_node_indices_by_frame=None, geometry_entry=None,
 ):
     vertex_count = len(mesh_object.data.vertices)
     payload = OrderedDict()
@@ -643,18 +700,25 @@ def build_unit_geometry_payload(
     payload["morphTargets"] = [morph_target]
     payload["textureCoordinates"] = collect_texture_coordinates(mesh_object, vertex_count)
     payload["format"] = build_geometry_format(mesh_object, payload["textureCoordinates"])
-    payload["triangles"] = _collect_unit_triangles(mesh_object)
-    payload["materials"] = _build_unit_material_payloads(mesh_object)
-    try:
-        bin_mesh_plg = json.loads(mesh_object.get("s5_bin_mesh_plg", "null"))
-    except Exception:
-        bin_mesh_plg = None
+    payload["materials"] = _build_unit_material_payloads(mesh_object, geometry_entry)
 
-    if not bin_mesh_plg:
-        bin_mesh_plg = {
-            "Flags": {"UnIndexed": False, "Type": "TriStrip"},
-            "Meshes": [],
-        }
+    tool_bin_mesh = getattr(geometry_entry, "bin_mesh_data", "")
+    if tool_bin_mesh and tool_bin_mesh not in {"No data", "Empty-Geometry"}:
+        # The Geometry Tools BinMesh and any regeneration use the current faces.
+        payload["triangles"] = _collect_triangles(mesh_object)
+        report = validate_bin_mesh(mesh_object, tool_bin_mesh, len(payload["materials"]))
+        if report["valid"]:
+            bin_mesh_plg = report["bin_mesh"]
+        else:
+            print(
+                f"[WARN] BinMesh for '{mesh_object.name}' is invalid and will be regenerated by S5Converter: "
+                + "; ".join(report["errors"][:3])
+            )
+            bin_mesh_plg = empty_bin_mesh()
+    else:
+        payload["triangles"] = _collect_unit_triangles(mesh_object)
+        imported_bin_mesh = json_loads_or_default(mesh_object.get("s5_bin_mesh_plg"), None)
+        bin_mesh_plg = mapping_or_empty(imported_bin_mesh) or empty_bin_mesh()
 
     extension_payload = {
         "BinMeshPLG": bin_mesh_plg,
@@ -723,20 +787,34 @@ def build_unit_export_json(context):
     if not meshes:
         raise RuntimeError("Keine mit der Armature verbundene Unit-Meshes für den Export gefunden.")
 
+    geometry_entries = {}
+    for entry in getattr(context.scene, "geometry_tool_items", ()):
+        mesh_object = resolve_geometry_mesh_object(entry)
+        if mesh_object is None or is_empty_geometry_entry(entry, mesh_object):
+            continue
+        existing_entry = geometry_entries.get(mesh_object.name)
+        if existing_entry is None or (
+            existing_entry.mesh_object != mesh_object and entry.mesh_object == mesh_object
+        ):
+            geometry_entries[mesh_object.name] = entry
+
     geometries = []
     atomics = []
     for geometry_index, mesh_object in enumerate(meshes):
-        geometries.append(
-            build_unit_geometry_payload(
-                mesh_object,
-                bone_names_sorted,
-                frame_index_to_node_index,
-                rest_matrices,
-                hierarchy,
-                original_node_indices_by_frame,
-            )
+        geometry = build_unit_geometry_payload(
+            mesh_object,
+            bone_names_sorted,
+            frame_index_to_node_index,
+            rest_matrices,
+            hierarchy,
+            original_node_indices_by_frame,
+            geometry_entry=geometry_entries.get(mesh_object.name),
         )
-        atomics.append(build_unit_atomic_entry(mesh_object, geometry_index))
+        geometries.append(geometry)
+        atomic = build_unit_atomic_entry(mesh_object, geometry_index)
+        if _geometry_payload_has_material_fx(geometry):
+            atomic["extension"].setdefault("MaterialFXAtomic_EffectsEnabled", True)
+        atomics.append(atomic)
 
     clump = OrderedDict()
     clump["frames"] = frame_entries
