@@ -295,7 +295,7 @@ def make_posebone_quaternion_compatible(pb: bpy.types.PoseBone, previous_quatern
     return current_quaternion.copy()
 
 
-def collect_action_fcurves(action: bpy.types.Action) -> list:
+def collect_action_fcurves(action: bpy.types.Action, slot=None) -> list:
     fcurves = []
     seen = set()
 
@@ -309,14 +309,15 @@ def collect_action_fcurves(action: bpy.types.Action) -> list:
         seen.add(key)
         fcurves.append(fcurve)
 
-    try:
-        for fcurve in action.fcurves:
-            append_fcurve(fcurve)
-    except Exception:
-        pass
+    if slot is None or not getattr(action, "layers", None):
+        try:
+            for fcurve in action.fcurves:
+                append_fcurve(fcurve)
+        except Exception:
+            pass
 
     try:
-        slots = list(getattr(action, "slots", []))
+        slots = [slot] if slot is not None else list(getattr(action, "slots", []))
         for layer in getattr(action, "layers", []):
             for strip in getattr(layer, "strips", []):
                 if slots:

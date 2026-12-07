@@ -1,9 +1,22 @@
+import re
+
 import bpy
 
 from bpy.app.handlers import persistent
 from bpy.types import Operator, Panel
 
+from ..building_anm_export import (
+    collect_building_export_animation_bones,
+    collect_building_model_animation_bones,
+    resolve_export_root_id,
+)
+from ..unit_anm_export import (
+    collect_unit_export_animation_bones,
+    collect_unit_model_animation_bones,
+    resolve_unit_animation_root_id,
+)
 from .anim_utils import (
+    collect_action_fcurves,
     ensure_action_stashed_in_muted_nla,
     parse_action_anim_fps,
     parse_action_start_prev_keyframe,
@@ -11,9 +24,12 @@ from .anim_utils import (
 from .constants import (
     ACTION_ANIM_FPS_PROP,
     ACTION_ANIM_FORMAT_PROP,
+    ACTION_EXPORT_NAME_PROP,
     ACTION_START_PREV_KEYFRAME_PROP,
+    ALIGN_ANIMATION_TRACKS_PROP,
     DEFAULT_S5_FPS,
     DEFAULT_START_PREV_KEYFRAME,
+    ROOT_HANIM_NODES_PROP,
 )
 
 
@@ -156,12 +172,97 @@ class ACTION_OT_apply_animation_fps(Operator):
         return {"FINISHED"}
 
 
+def _animation_structure(context, restructure=False):
+    armature, action = _get_active_armature_action(context)
+    if action is None or action != _resolve_active_action(context):
+        raise RuntimeError("Select the armature and its active Action first.")
+    if armature.mode == "EDIT":
+        raise RuntimeError("Leave Armature Edit Mode before checking animation tracks.")
+
+    export_name = getattr(action, ACTION_EXPORT_NAME_PROP, "") or action.get(ACTION_EXPORT_NAME_PROP) or action.name
+    aligned = bool(armature.get(ALIGN_ANIMATION_TRACKS_PROP))
+    if ROOT_HANIM_NODES_PROP in armature:
+        root = resolve_unit_animation_root_id(armature, export_name)
+        model = collect_unit_model_animation_bones(armature, root)
+        tracks = model if restructure else collect_unit_export_animation_bones(armature, root)
+    else:
+        root = resolve_export_root_id(armature, export_name)
+        model = collect_building_model_animation_bones(armature, root, align=aligned or restructure)
+        tracks = model if restructure else collect_building_export_animation_bones(armature, root)
+
+    model_names = [bone.name for bone in model]
+    track_names = [bone.name for bone in tracks]
+    model_set = set(model_names)
+    channels = set()
+    for curve in collect_action_fcurves(action, armature.animation_data.action_slot):
+        match = re.match(r'^pose\.bones\["((?:\\.|[^"\\])*)"\]\.', curve.data_path)
+        if match:
+            channels.add(bpy.utils.unescape_identifier(match[1]))
+    missing = channels.difference(armature.data.bones.keys())
+    if missing:
+        print(f"[Animation Tool] Missing bones in {action.name}: {', '.join(sorted(missing))}")
+        preview = ", ".join(sorted(missing)[:3])
+        raise RuntimeError(f"{len(missing)} animation bone(s) missing from the rig: {preview}")
+    if not channels.intersection(model_set):
+        raise RuntimeError(f"Action has no bone channels for HAnim root {root}.")
+
+    print(f"[Animation Tool] {action.name} (root {root}) model: {', '.join(model_names)}")
+    print(f"[Animation Tool] {action.name} (root {root}) tracks: {', '.join(track_names)}")
+    outside = channels - model_set
+    if outside:
+        print(f"[Animation Tool] Bone channels outside root {root}: {', '.join(sorted(outside))}")
+    return armature, root, model_names, track_names, len(model_set - channels), len(outside)
+
+
+class ACTION_OT_validate_animation_structure(Operator):
+    bl_idname = "action.validate_animation_structure"
+    bl_label = "Validate"
+    bl_description = "Compare the active Action's bone channels and ANM export order with the model's HAnim layout"
+
+    def execute(self, context):
+        try:
+            _armature, root, model, tracks, static_count, outside_count = _animation_structure(context)
+        except (RuntimeError, ValueError, KeyError) as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+
+        if tracks != model:
+            self.report({"WARNING"}, f"Root {root}: ANM and DFF track order differ. Use Restructure.")
+        elif outside_count:
+            self.report({"WARNING"}, f"Root {root}: order matches. {outside_count} bone channel(s) outside this root.")
+        else:
+            self.report({"INFO"}, f"Root {root}: {len(tracks)} tracks match the model ({static_count} unkeyed).")
+        return {"FINISHED"}
+
+
+class ACTION_OT_restructure_animation_tracks(Operator):
+    bl_idname = "action.restructure_animation_tracks"
+    bl_label = "Restructure"
+    bl_description = "Align this rig's ANM export tracks with its model HAnim order while keeping the Action keyframes"
+    bl_options = {"UNDO"}
+
+    def execute(self, context):
+        try:
+            armature, root, model, _tracks, _static, outside = _animation_structure(context, restructure=True)
+            armature[ALIGN_ANIMATION_TRACKS_PROP] = True
+        except (RuntimeError, ValueError, KeyError, TypeError) as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+
+        message = f"Root {root}: aligned {len(model)} tracks. Re-export the model and ANM."
+        if outside:
+            message += f" {outside} bone channel(s) are outside this root."
+        self.report({"WARNING"} if outside else {"INFO"}, message)
+        return {"FINISHED"}
+
+
 class ACTION_PT_animation_fps(Panel):
     bl_idname = "DOPESHEET_PT_animation_fps"
-    bl_label = "Animation Tool"
+    bl_label = "FPS Configuration"
     bl_space_type = "DOPESHEET_EDITOR"
     bl_region_type = "UI"
     bl_category = "Animation Tool"
+    bl_order = 0
 
     def draw(self, context):
         layout = self.layout
@@ -184,6 +285,24 @@ class ACTION_PT_animation_fps(Panel):
         except Exception as exc:
             layout.label(text="UI-Fehler im Animation Tool.")
             layout.label(text=str(exc))
+
+
+class ACTION_PT_animation_track_validation(Panel):
+    bl_idname = "DOPESHEET_PT_animation_track_validation"
+    bl_label = "Animation Track Validation"
+    bl_space_type = "DOPESHEET_EDITOR"
+    bl_region_type = "UI"
+    bl_category = "Animation Tool"
+    bl_order = 1
+
+    def draw(self, context):
+        armature, active_action = _get_active_armature_action(context)
+        buttons = self.layout.column(align=True)
+        buttons.enabled = active_action is not None and active_action == _resolve_active_action(context)
+        buttons.operator(ACTION_OT_validate_animation_structure.bl_idname, icon="CHECKMARK")
+        buttons.operator(ACTION_OT_restructure_animation_tracks.bl_idname, icon="FILE_REFRESH")
+        if armature is not None and armature.get(ALIGN_ANIMATION_TRACKS_PROP):
+            self.layout.label(text="Track alignment enabled", icon="CHECKMARK")
 
 
 @persistent

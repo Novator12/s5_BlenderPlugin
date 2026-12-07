@@ -25,9 +25,10 @@ from .Comfort.anim_utils import (
     root_id_from_filename,
     vec_to_s5_json,
 )
-from .Comfort.constants import DEFAULT_S5_FPS, ROOT_HANIM_NODES_PROP, ROOT_HANIM_PARENTS_PROP
+from .Comfort.constants import ALIGN_ANIMATION_TRACKS_PROP, DEFAULT_S5_FPS, ROOT_HANIM_NODES_PROP, ROOT_HANIM_PARENTS_PROP
 from .Comfort.io_utils import convert_json_to_anm_external
 from .Comfort.json_utils import json_loads_or_default
+from .unit_model_export import _build_unit_hanim_nodes
 
 
 def _load_unit_root_hanim_payload(arm_ob):
@@ -150,6 +151,38 @@ def collect_unit_animation_bones(arm_ob: bpy.types.Object, root_id: int | None =
     return animation_bones
 
 
+def collect_unit_model_animation_bones(armature, root_id):
+    names = determine_unit_bone_names_sorted(armature)
+    bones = [armature.data.bones[name] for name in names]
+    indices = {name: index for index, name in enumerate(names)}
+    node_ids = [bone_name_to_node_id(name) for name in names]
+    hierarchy = [indices[bone.parent.name] if bone.parent else -1 for bone in bones]
+    nodes, parents, indices_by_frame = _build_unit_hanim_nodes(
+        node_ids, hierarchy, *_load_unit_root_hanim_payload(armature)
+    )
+    index = next((node["nodeIndex"] for node in nodes if node["nodeID"] == root_id), None)
+    if index is None:
+        raise RuntimeError(f"HAnim root {root_id} is missing from the rig.")
+    children = {}
+    for child, parent in enumerate(parents):
+        children.setdefault(parent, []).append(child)
+    descendants = {index}
+    pending = [index]
+    while pending:
+        for child in children.get(pending.pop(), ()):
+            if child not in descendants:
+                descendants.add(child)
+                pending.append(child)
+    frames_by_index = {node_index: frame for frame, node_index in indices_by_frame.items()}
+    return [bones[frames_by_index[index]] for index in sorted(descendants)]
+
+
+def collect_unit_export_animation_bones(armature, root_id):
+    if armature.get(ALIGN_ANIMATION_TRACKS_PROP):
+        return collect_unit_model_animation_bones(armature, root_id)
+    return collect_unit_animation_bones(armature, root_id)
+
+
 def build_unit_animation_export_json(
     arm_ob: bpy.types.Object,
     root_id: int,
@@ -159,7 +192,7 @@ def build_unit_animation_export_json(
     fps: int,
     source_name: str,
 ) -> dict:
-    animation_bones = collect_unit_animation_bones(arm_ob, root_id)
+    animation_bones = collect_unit_export_animation_bones(arm_ob, root_id)
     if not animation_bones:
         raise RuntimeError(f"Keine animierbaren Unit-Bones für Root {root_id} gefunden.")
 

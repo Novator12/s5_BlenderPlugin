@@ -8,6 +8,7 @@ ACTION_ANIM_FPS_PROP = "s5_anim_fps"
 ACTION_ANIM_FORMAT_PROP = "s5_anim_format"
 ACTION_EXPORT_NAME_PROP = "s5_export_name"
 ACTION_START_PREV_KEYFRAME_PROP = "s5_import_prev_keyframe"
+ALIGN_ANIMATION_TRACKS_PROP = "s5_align_animation_tracks"
 
 ANIM_FORMAT_HIERARCHICAL = "hierarchical"
 ANIM_FORMAT_COMPRESSED = "compressed"

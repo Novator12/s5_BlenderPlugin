@@ -33,7 +33,15 @@ from .bin_mesh_tools import (
     GEOMETRY_OT_validate_bin_mesh,
     GEOMETRY_PT_bin_mesh,
 )
-from .ui_animation import ACTION_OT_apply_animation_fps, ACTION_PT_animation_fps, reset_animation_ui_state, sync_timeline_to_selected_action
+from .ui_animation import (
+    ACTION_OT_apply_animation_fps,
+    ACTION_OT_restructure_animation_tracks,
+    ACTION_OT_validate_animation_structure,
+    ACTION_PT_animation_fps,
+    ACTION_PT_animation_track_validation,
+    reset_animation_ui_state,
+    sync_timeline_to_selected_action,
+)
 from .ui_properties import BoneMappingItem, GeometryExportRecord, GeometryMaterialRecord, ParticleEffectBinding
 from .ui_tools import (
     AddBoneMappingOperator,
@@ -88,7 +96,10 @@ CLASSES = (
     UnitExportOperator,
     UnitAnmExportOperator,
     ACTION_OT_apply_animation_fps,
+    ACTION_OT_validate_animation_structure,
+    ACTION_OT_restructure_animation_tracks,
     ACTION_PT_animation_fps,
+    ACTION_PT_animation_track_validation,
     ARMATURE_OT_validate_s5_hierarchy,
     ARMATURE_OT_repair_s5_hierarchy,
     ARMATURE_PT_s5_tools,
