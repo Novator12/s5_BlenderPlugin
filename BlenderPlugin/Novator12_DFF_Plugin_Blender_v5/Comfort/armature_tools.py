@@ -7,6 +7,7 @@ import bpy
 from ..building_model_export import BUILDING_FRAME_EFFECTS_PROP, get_building_frame_effects
 from .anim_utils import collect_action_fcurves
 from .constants import ATOMIC_FRAME_INDEX_PROP, BONE_NAME_PADDING
+from .transform_utils import bone_name_to_node_id
 
 
 FRAME_NAME = re.compile(r"(frame_)([0-9]{%d})(_-?[0-9]+)?" % BONE_NAME_PADDING)
@@ -163,7 +164,7 @@ def _has_active_armature(context):
 class ARMATURE_OT_validate_s5_hierarchy(bpy.types.Operator):
     bl_idname = "armature.s5_validate_hierarchy"
     bl_label = "Validate Hierachie"
-    bl_description = "Check that DFF frame indices are unique, consecutive and parent-first"
+    bl_description = "Check DFF frame numbering, parent order and duplicate HAnim NodeIDs"
 
     @classmethod
     def poll(cls, context):
@@ -184,6 +185,18 @@ class ARMATURE_OT_validate_s5_hierarchy(bpy.types.Operator):
             if sorted(indices.values()) != list(range(len(indices))):
                 problems.append("Frame indices must run consecutively from 000.")
 
+        bones_by_node_id = {}
+        for bone in armature.data.bones:
+            if FRAME_NAME.fullmatch(bone.name) is None:
+                continue
+            node_id = bone_name_to_node_id(bone.name)
+            if node_id != -1:
+                bones_by_node_id.setdefault(node_id, []).append(bone.name)
+        for node_id, bone_names in sorted(bones_by_node_id.items()):
+            if len(bone_names) > 1:
+                names = "\n".join(f"  {name}" for name in sorted(bone_names))
+                problems.append(f"Duplicate HAnim NodeID {node_id}:\n{names}")
+
         lines = [f"Armature: {armature.name} ({len(armature.data.bones)} frames)"]
         if problems:
             lines.extend(f"ERROR: {problem}" for problem in problems)
@@ -193,7 +206,8 @@ class ARMATURE_OT_validate_s5_hierarchy(bpy.types.Operator):
         else:
             lines.append("OK: Frame indices are unique and consecutive.")
             lines.append("OK: Each parent loads before its children.")
-            self.report({"INFO"}, f"Hierarchy is valid ({len(indices)} frames, parents before children).")
+            lines.append("OK: HAnim NodeIDs are unique.")
+            self.report({"INFO"}, f"Hierarchy is valid ({len(indices)} frames).")
 
         context.window_manager.s5_hierarchy_validation_armature = armature.data
         context.window_manager.s5_hierarchy_validation_report = "\n".join(lines)

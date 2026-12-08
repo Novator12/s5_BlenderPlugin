@@ -115,7 +115,6 @@ def validate_uv_mesh(mesh_object):
             "Mesh contains loose vertices.",
             loose_vertices,
             "Vertex indices",
-            fixable=True,
         )
 
     non_manifold_edges = [index for index, uses in edge_directions.items() if len(uses) > 2]
@@ -139,7 +138,6 @@ def validate_uv_mesh(mesh_object):
             "Adjacent faces have inconsistent winding.",
             inconsistent_faces,
             "Face indices",
-            fixable=True,
         )
 
     invalid_vertex_normals = []
@@ -154,7 +152,6 @@ def validate_uv_mesh(mesh_object):
             "Vertices have zero or non-finite normals.",
             invalid_vertex_normals,
             "Vertex indices",
-            fixable=True,
         )
 
     invalid_face_normals = []
@@ -169,7 +166,6 @@ def validate_uv_mesh(mesh_object):
             "Faces have zero or non-finite normals.",
             invalid_face_normals,
             "Face indices",
-            fixable=True,
         )
 
     uv_reports = []
@@ -315,24 +311,26 @@ def _sanitize_uv_coordinates(mesh_data):
     return changed
 
 
-def _apply_bmesh_repairs(
-    mesh_data,
-    split_edge_indices=None,
-    split_vertex_indices=None,
-    recalculate_normals=False,
-):
+def _mark_uv_seams(mesh_data, edge_indices):
+    changed = False
+    for edge_index in edge_indices:
+        if 0 <= edge_index < len(mesh_data.edges):
+            edge = mesh_data.edges[edge_index]
+            if not edge.use_seam:
+                edge.use_seam = True
+                changed = True
+    return changed
+
+
+def _split_uv_vertices(mesh_data, vertex_indices):
+    """Split DFF-incompatible UV vertices without changing faces or winding."""
     bm = bmesh.new()
     bm.from_mesh(mesh_data)
     bm.verts.ensure_lookup_table()
-    bm.edges.ensure_lookup_table()
+    face_count = len(bm.faces)
 
     edges_to_split = set()
-    for edge_index in split_edge_indices or []:
-        if 0 <= edge_index < len(bm.edges):
-            edge = bm.edges[edge_index]
-            edge.seam = True
-            edges_to_split.add(edge)
-    for vertex_index in split_vertex_indices or []:
+    for vertex_index in vertex_indices:
         if 0 <= vertex_index < len(bm.verts):
             for edge in bm.verts[vertex_index].link_edges:
                 edge.seam = True
@@ -340,15 +338,15 @@ def _apply_bmesh_repairs(
     if edges_to_split:
         bmesh.ops.split_edges(bm, edges=list(edges_to_split))
 
-    loose_vertices = [vertex for vertex in bm.verts if not vertex.link_faces]
-    if loose_vertices:
-        bmesh.ops.delete(bm, geom=loose_vertices, context="VERTS")
-    if recalculate_normals and bm.faces:
-        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    if len(bm.faces) != face_count:
+        bm.free()
+        raise RuntimeError("UV vertex splitting unexpectedly changed the mesh face count.")
+
     bm.normal_update()
     bm.to_mesh(mesh_data)
     bm.free()
     mesh_data.update(calc_edges=True, calc_edges_loose=True)
+    return bool(edges_to_split)
 
 
 def fix_uv_mesh(mesh_object):
@@ -393,22 +391,7 @@ def fix_uv_mesh(mesh_object):
         for layer in before["uv_layers"]
         for edge_index in layer["discontinuity_edges"]
     }
-    recalculate_normals = any(
-        issue["fixable"]
-        and (
-            "normal" in issue["message"].lower()
-            or "winding" in issue["message"].lower()
-        )
-        for issue in before["issues"]
-    )
-    has_fixable_issues = any(issue["fixable"] for issue in before["issues"])
-    if split_edges or has_fixable_issues:
-        _apply_bmesh_repairs(
-            mesh_data,
-            split_edge_indices=split_edges,
-            recalculate_normals=recalculate_normals,
-        )
-        changed = True
+    changed = _mark_uv_seams(mesh_data, split_edges) or changed
 
     after = validate_uv_mesh(mesh_object)
     for _iteration in range(3):
@@ -419,8 +402,7 @@ def fix_uv_mesh(mesh_object):
         }
         if not conflicting_vertices:
             break
-        _apply_bmesh_repairs(mesh_data, split_vertex_indices=conflicting_vertices)
-        changed = True
+        changed = _split_uv_vertices(mesh_data, conflicting_vertices) or changed
         after = validate_uv_mesh(mesh_object)
 
     unresolved = [
@@ -505,7 +487,7 @@ class GEOMETRY_OT_validate_uv(Operator):
 class GEOMETRY_OT_fix_uv(Operator):
     bl_idname = "geometry_tools.fix_uv"
     bl_label = "Fix UV"
-    bl_description = "Repairs safe UV, seam, loose-geometry, and normal problems on the active mesh"
+    bl_description = "Repairs UV coordinates and seams without deleting faces, loose vertices, or changing face winding"
     bl_options = {"REGISTER", "UNDO"}
 
     def execute(self, context):
@@ -548,7 +530,7 @@ class GEOMETRY_OT_validate_all_uv(Operator):
 class GEOMETRY_OT_fix_all_uv(Operator):
     bl_idname = "geometry_tools.fix_all_uv"
     bl_label = "Fix All UVs"
-    bl_description = "Repairs safe UV, seam, loose-geometry, and normal problems on all linked Geometry meshes"
+    bl_description = "Repairs UV coordinates and seams without deleting faces, loose vertices, or changing face winding"
     bl_options = {"REGISTER", "UNDO"}
 
     def execute(self, context):
