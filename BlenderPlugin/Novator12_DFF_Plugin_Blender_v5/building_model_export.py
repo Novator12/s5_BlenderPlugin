@@ -13,25 +13,23 @@ from bpy_extras.io_utils import ExportHelper
 
 from .Comfort.io_utils import save_building_model_payload
 from .Comfort.bin_mesh_utils import empty_bin_mesh, validate_bin_mesh
-from .Comfort.constants import ALIGN_ANIMATION_TRACKS_PROP, SPHERE_EXPORT_CENTER_PROP, SPHERE_EXPORT_RADIUS_PROP
+from .Comfort.constants import (
+    ALIGN_ANIMATION_TRACKS_PROP,
+    BUILDING_FRAME_EFFECTS_PROP,
+    SPHERE_EXPORT_CENTER_PROP,
+    SPHERE_EXPORT_RADIUS_PROP,
+)
 from .Comfort.geometry_materials import sync_geometry_tool_materials
 from .Comfort.geometry_tool_metadata import infer_secondary_texture_type
 from .Comfort.mesh_utils import build_geometry_format, collect_texture_coordinates
-from .particle_effects_data import PARTICLE_EFFECT_LUT
+from .Comfort.particle_effects import get_bone_particle_payload, normalize_particle_standard_payload, particle_effect_matches
+from .particle_effects_data import PARTICLE_EFFECT_LUT, PARTICLE_EFFECT_RETIRED_IDS, PARTICLE_EFFECT_SPLITS
 from .Comfort.transform_utils import (
     bone_name_to_node_id,
     edit_bone_to_matrix,
     get_converter_exe_location,
 )
 from .Comfort.validation_utils import raise_for_export_preflight
-
-
-DEFAULT_PARTICLE_TEXTURE_PADDING = {
-    "TexPadding": [0],
-    "TextureAlphaPadding": [0, 98, 95, 97],
-}
-DEFAULT_PARTICLE_SIZE_SERI_MISSTAKE = -2130706433
-BUILDING_FRAME_EFFECTS_PROP = "s5_building_frame_effects"
 
 
 def get_building_frame_effects(armature, atomic_material_fx_data, particle_data_map):
@@ -119,23 +117,19 @@ def _collect_normals(mesh_object):
     return normals
 
 
+def _sphere_from_proxy(proxy):
+    center = proxy.get(SPHERE_EXPORT_CENTER_PROP)
+    radius = proxy.get(SPHERE_EXPORT_RADIUS_PROP)
+    if center is None or len(center) != 3 or radius is None:
+        center = proxy.location
+        radius = proxy.dimensions.x / 2
+    return {"x": center[0], "y": center[1], "z": center[2], "radius": radius}
+
+
 def _collect_bounding_sphere(mesh_object):
     for child in mesh_object.children:
         if child.type == "MESH" and child.data and child.data.name.startswith("Sphere"):
-            sphere = OrderedDict()
-            export_center = child.get(SPHERE_EXPORT_CENTER_PROP)
-            export_radius = child.get(SPHERE_EXPORT_RADIUS_PROP)
-            if export_center is not None and len(export_center) == 3 and export_radius is not None:
-                sphere["x"] = export_center[0]
-                sphere["y"] = export_center[1]
-                sphere["z"] = export_center[2]
-                sphere["radius"] = export_radius
-            else:
-                sphere["x"] = child.location.x
-                sphere["y"] = child.location.y
-                sphere["z"] = child.location.z
-                sphere["radius"] = child.dimensions.x / 2
-            return sphere
+            return _sphere_from_proxy(child)
     return None
 
 
@@ -410,9 +404,9 @@ def build_building_geometry_payload(
     payload["extension"] = {"BinMeshPLG": bin_mesh}
     return payload
 
-def build_empty_building_geometry_payload(geometry_metadata):
+def build_empty_building_geometry_payload(geometry_metadata, sphere=None):
     payload = OrderedDict()
-    payload["morphTargets"] = [OrderedDict()]
+    payload["morphTargets"] = [{} if sphere is None else {"sphere": sphere}]
     payload["textureCoordinates"] = []
     payload["format"] = {
         "TriStrip": False,
@@ -441,43 +435,6 @@ def _geometry_payload_has_material_fx(geometry_payload):
             return True
 
     return False
-
-
-def _normalize_particle_standard_payload(payload):
-    if not isinstance(payload, dict):
-        return {}
-
-    normalized = deepcopy(payload.get("ParticleStandard", payload))
-    emitters = normalized.get("Emitters")
-    if not isinstance(emitters, list):
-        return normalized
-
-    for emitter in emitters:
-        if not isinstance(emitter, dict):
-            continue
-
-        emitter_standard = emitter.get("EmitterStandard")
-        if not isinstance(emitter_standard, dict):
-            continue
-
-        legacy_particle_size = emitter_standard.pop("ParticleSize_SeriMisstake", None)
-        if legacy_particle_size is not None:
-            emitter_standard["ParticleSizeSeriMisstake"] = legacy_particle_size
-        elif "ParticleSize" in emitter_standard and "ParticleSizeSeriMisstake" not in emitter_standard:
-            emitter_standard["ParticleSizeSeriMisstake"] = DEFAULT_PARTICLE_SIZE_SERI_MISSTAKE
-
-        particle_texture = emitter_standard.get("ParticleTexture")
-        if not isinstance(particle_texture, dict):
-            continue
-
-        particle_texture.setdefault("TexPadding", list(DEFAULT_PARTICLE_TEXTURE_PADDING["TexPadding"]))
-        particle_texture.setdefault(
-            "TextureAlphaPadding",
-            list(DEFAULT_PARTICLE_TEXTURE_PADDING["TextureAlphaPadding"]),
-        )
-        particle_texture.setdefault("extension", {})
-
-    return normalized
 
 
 def build_building_atomic_entry(
@@ -529,13 +486,20 @@ def build_building_atomic_entry(
                 continue
 
             effect_key = effect_entry["type"]
-            if frame_index in particle_data_map:
+            payload = particle_data_map.get(frame_index)
+            split_variant = PARTICLE_EFFECT_SPLITS.get(effect_key)
+            if (
+                split_variant is not None
+                and effect_entry.get("stored_id") in PARTICLE_EFFECT_RETIRED_IDS[effect_key]
+                and particle_effect_matches(payload, split_variant)
+            ):
+                # Preserve the secondary emitter on bindings saved before the split.
+                effect_key = split_variant
+            if effect_key in PARTICLE_EFFECT_LUT and not particle_effect_matches(payload, effect_key):
+                payload = PARTICLE_EFFECT_LUT[effect_key]
+            if payload is not None:
                 atomic_entry["extension"] = {
-                    "ParticleStandard": _normalize_particle_standard_payload(particle_data_map[frame_index])
-                }
-            elif effect_key in PARTICLE_EFFECT_LUT:
-                atomic_entry["extension"] = {
-                    "ParticleStandard": _normalize_particle_standard_payload(PARTICLE_EFFECT_LUT[effect_key])
+                    "ParticleStandard": normalize_particle_standard_payload(payload)
                 }
             break
 
@@ -1071,6 +1035,11 @@ def build_building_export_json(
     armature_state = collect_armature_export_state(armature_object)
 
     bone_names_sorted = armature_state["bone_names_sorted"]
+    particle_data_map = dict(particle_data_map)
+    for frame_index, bone_name in enumerate(bone_names_sorted):
+        payload = get_bone_particle_payload(armature_object.data.bones[bone_name])
+        if payload is not None:
+            particle_data_map[frame_index] = payload
     hierarchy = armature_state["hierarchy"]
     rest_matrices = armature_state["rest_matrices"]
 
@@ -1129,9 +1098,9 @@ def build_building_export_json(
             if frame_index == -1:
                 continue
 
-            clump["geometries"].append(
-                build_empty_building_geometry_payload(_geometry_metadata_from_entry(entry))
-            )
+            sphere_proxy = getattr(entry, "empty_sphere", None)
+            sphere = _sphere_from_proxy(sphere_proxy) if sphere_proxy is not None else None
+            clump["geometries"].append(build_empty_building_geometry_payload(_geometry_metadata_from_entry(entry), sphere))
 
         geometry_payload = clump["geometries"][geometry_index]
 
@@ -1167,7 +1136,7 @@ def collect_building_scene_export_payload(scene):
     ] or None
 
     particle_data = [
-        {"name": particle.bone_index, "type": particle.effect_type}
+        {"name": particle.bone_index, "type": particle.effect_type, "stored_id": particle.get("effect_type")}
         for particle in scene.particle_effects
     ] or None
 

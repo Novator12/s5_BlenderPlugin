@@ -3,14 +3,59 @@ import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, PointerProperty, StringProperty
 from bpy.types import PropertyGroup
 
-from ..particle_effects_data import PARTICLE_EFFECT_LUT
+from ..particle_effects_data import PARTICLE_EFFECT_LUT, PARTICLE_EFFECT_RETIRED_IDS, PARTICLE_EFFECT_SPLITS
 
+
+# Blender stores the enum numbers in .blend files. These were the original
+# positions of the entries. Append new catalog entries to keep their IDs stable.
+_LEGACY_PARTICLE_EFFECT_ORDER = (
+    "PB_Weathermachine_lightning",
+    "TMP_resourceGold_Sparkle",
+    "XD_StoneSparkles",
+    "XF_Leaves",
+    "fire01",
+    "fire02",
+    "firewheel",
+    "salimTrapIcon",
+    "smoke10",
+    "smoke11",
+    "smoke12",
+    "sulfur_spray",
+    "woodchip",
+)
+_particle_effect_ids = {name: index for index, name in enumerate(_LEGACY_PARTICLE_EFFECT_ORDER, 1)}
+for name, previous_ids in PARTICLE_EFFECT_RETIRED_IDS.items():
+    if name not in PARTICLE_EFFECT_SPLITS:
+        _particle_effect_ids[name] = previous_ids[0]
+
+_next_particle_effect_id = max(
+    max(_particle_effect_ids.values()),
+    max(value for ids in PARTICLE_EFFECT_RETIRED_IDS.values() for value in ids),
+) + 1
+for name in PARTICLE_EFFECT_LUT:
+    if name not in _particle_effect_ids:
+        _particle_effect_ids[name] = _next_particle_effect_id
+        _next_particle_effect_id += 1
+
+_renamed_effect_ids = {
+    value: _particle_effect_ids[name]
+    for name, previous_ids in PARTICLE_EFFECT_RETIRED_IDS.items()
+    for value in previous_ids
+}
 
 PARTICLE_EFFECT_ITEMS = [
-    ("Ubisoft", "Ubisoft", "Vom Import gefundener Particle-Effect wird verwendet."),
+    ("Ubisoft", "Ubisoft", "Vom Import gefundener Particle-Effect wird verwendet.", 0),
+    *((name, name, name, _particle_effect_ids[name]) for name in sorted(PARTICLE_EFFECT_LUT)),
 ]
-for effect_name in sorted(PARTICLE_EFFECT_LUT):
-    PARTICLE_EFFECT_ITEMS.append((effect_name, effect_name, effect_name))
+
+
+def _get_particle_effect_type(binding):
+    stored_id = binding.get("effect_type", _particle_effect_ids["smoke10"])
+    return _renamed_effect_ids.get(stored_id, stored_id)
+
+
+def _set_particle_effect_type(binding, effect_id):
+    binding["effect_type"] = effect_id
 
 
 class BoneMappingItem(PropertyGroup):
@@ -39,7 +84,9 @@ class ParticleEffectBinding(PropertyGroup):
     effect_type: EnumProperty(
         name="Effekte",
         items=PARTICLE_EFFECT_ITEMS,
-        default="smoke10" if "smoke10" in PARTICLE_EFFECT_LUT else PARTICLE_EFFECT_ITEMS[0][0],
+        default="smoke10",
+        get=_get_particle_effect_type,
+        set=_set_particle_effect_type,
     )
 
 
@@ -88,5 +135,6 @@ class GeometryExportRecord(PropertyGroup):
         update=update_geometry_mesh_object,
     )
     linked_to_object: BoolProperty(name="Linked To Mesh Object", default=False)
+    empty_sphere: PointerProperty(type=bpy.types.Object)
     materials: CollectionProperty(type=GeometryMaterialRecord)
     bin_mesh_data: StringProperty(name="BinMesh Data", default="No data")

@@ -15,7 +15,7 @@ from .constants import (
     SPHERE_EXPORT_RADIUS_PROP,
     SPHERE_LINKED_MESH_PROP,
 )
-from .geometry_materials import geometry_material_status, sync_geometry_entry_materials
+from .geometry_materials import geometry_material_status, is_empty_geometry_entry, sync_geometry_entry_materials
 from .ui_animation import reset_animation_ui_state
 from .validation_utils import (
     build_mesh_validation_lines,
@@ -356,33 +356,69 @@ def _create_mesh_sphere_proxy(
     display_center,
     export_center,
     display_radius,
+    *,
+    empty_name="Empty-Geometry",
 ):
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=display_radius, location=(0.0, 0.0, 0.0))
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=display_radius or 1.0, location=(0.0, 0.0, 0.0))
     sphere = context.object
-    sphere.name = f"{mesh_object.name}_Sphere"
-    sphere.data.name = f"Sphere_{mesh_object.name}"
-    sphere.parent = mesh_object
+    name = mesh_object.name if mesh_object is not None else empty_name
+    sphere.name = f"{name}_Sphere"
+    sphere.data.name = f"Sphere_{name}"
+    if mesh_object is not None:
+        sphere.parent = mesh_object
+        mesh_object[MESH_SPHERE_NAME_PROP] = sphere.name
+        sphere[SPHERE_LINKED_MESH_PROP] = mesh_object.name
     sphere.location = display_center
+    if display_radius == 0.0:
+        sphere.scale = (0.0, 0.0, 0.0)
     sphere.display_type = "WIRE"
     sphere.hide_render = True
     sphere.hide_set(True)
-    mesh_object[MESH_SPHERE_NAME_PROP] = sphere.name
-    sphere[SPHERE_LINKED_MESH_PROP] = mesh_object.name
     sphere[SPHERE_EXPORT_CENTER_PROP] = list(export_center)
     sphere[SPHERE_EXPORT_RADIUS_PROP] = display_radius
     return sphere
 
 
-def _restore_active_object(context, active_object, selected_objects, mode="OBJECT"):
-    if active_object is None or active_object.name not in bpy.data.objects:
-        return
+def _generate_empty_geometry_sphere(context, mesh_object, entry=None):
+    zero = (0.0, 0.0, 0.0)
+    if mesh_object is not None:
+        _delete_mesh_sphere_proxies(mesh_object)
+        return _create_mesh_sphere_proxy(context, mesh_object, zero, zero, 0.0)
 
+    sphere = entry.empty_sphere
+    if sphere is None:
+        sphere = _create_mesh_sphere_proxy(context, None, zero, zero, 0.0, empty_name=entry.mesh_name)
+        entry.empty_sphere = sphere
+    else:
+        sphere.location = zero
+        sphere.scale = zero
+        sphere[SPHERE_EXPORT_CENTER_PROP] = list(zero)
+        sphere[SPHERE_EXPORT_RADIUS_PROP] = 0.0
+    return sphere
+
+
+def _remove_empty_geometry_sphere(entry):
+    sphere = entry.empty_sphere
+    if sphere is None:
+        return
+    mesh_data = sphere.data
+    bpy.data.objects.remove(sphere, do_unlink=True)
+    if mesh_data is not None and mesh_data.users == 0:
+        bpy.data.meshes.remove(mesh_data)
+
+
+def _restore_active_object(context, active_object, selected_objects, mode="OBJECT"):
     for selected_object in list(context.selected_objects):
         selected_object.select_set(False)
     for selected_object in selected_objects:
         if selected_object.name in bpy.data.objects:
             selected_object.select_set(True)
 
+    if active_object is None:
+        context.view_layer.objects.active = None
+        return
+    if active_object.name not in bpy.data.objects:
+        return
     active_object.select_set(True)
     context.view_layer.objects.active = active_object
     if mode != "OBJECT" and bpy.ops.object.mode_set.poll():
@@ -395,16 +431,44 @@ def _restore_active_object(context, active_object, selected_objects, mode="OBJEC
 class MeshProxySphereCreateOperator(Operator):
     bl_idname = "object.create_and_parent_sphere"
     bl_label = "Generate"
+    bl_options = {"UNDO"}
 
     sphere_x: bpy.props.FloatProperty(name="X", default=0.0)
     sphere_y: bpy.props.FloatProperty(name="Y", default=0.0)
     sphere_z: bpy.props.FloatProperty(name="Z", default=0.0)
     sphere_radius: bpy.props.FloatProperty(name="Radius", default=1.0, min=0.01)
+    geometry_entry_index: IntProperty(default=-1, options={"HIDDEN", "SKIP_SAVE"})
+
+    def _target(self, context):
+        scene = context.scene
+        index = self.geometry_entry_index
+        obj = context.object
+        if index < 0 and (obj is None or obj.type != "MESH"):
+            index = scene.geometry_tool_index
+        if 0 <= index < len(scene.geometry_tool_items):
+            entry = scene.geometry_tool_items[index]
+            mesh = _geometry_entry_mesh_object(entry)
+            if self.geometry_entry_index >= 0 or is_empty_geometry_entry(entry, mesh):
+                return mesh, entry
+        return obj, None
 
     def execute(self, context):
-        obj = context.object
+        obj, entry = self._target(context)
+        empty_entry = entry is not None and is_empty_geometry_entry(entry, obj)
+        if (obj is not None and obj.type == "MESH" and not obj.data.vertices) or (obj is None and empty_entry):
+            active_object = context.object
+            selected_objects = list(context.selected_objects)
+            original_mode = active_object.mode if active_object is not None else "OBJECT"
+            if bpy.ops.object.mode_set.poll():
+                bpy.ops.object.mode_set(mode="OBJECT")
+            try:
+                sphere = _generate_empty_geometry_sphere(context, obj, entry)
+            finally:
+                _restore_active_object(context, active_object, selected_objects, original_mode)
+            self.report({"INFO"}, f"Created zero-radius sphere '{sphere.name}'.")
+            return {"FINISHED"}
         if not obj or obj.type != "MESH":
-            self.report({"ERROR"}, "Please select a mesh!")
+            self.report({"ERROR"}, "Select a mesh or an Empty Geometry entry.")
             return {"CANCELLED"}
 
         if bpy.ops.object.mode_set.poll():
@@ -434,7 +498,9 @@ class MeshProxySphereCreateOperator(Operator):
         return {"FINISHED"}
 
     def invoke(self, context, event):
-        obj = context.object
+        obj, _entry = self._target(context)
+        if obj is None or obj.type != "MESH" or not obj.data.vertices:
+            return self.execute(context)
         if obj and obj.type == "MESH":
             selected_objects = list(context.selected_objects)
             original_mode = obj.mode
@@ -458,7 +524,7 @@ class MeshProxySphereCreateOperator(Operator):
 class MeshProxySphereValidateAllOperator(Operator):
     bl_idname = "object.validate_all_mesh_spheres"
     bl_label = "Validate All Spheres"
-    bl_description = "Recalculates and replaces the export sphere for every linked Geometry mesh"
+    bl_description = "Rebuilds export spheres for Geometry meshes and creates zero-radius spheres for Empty Geometry"
     bl_options = {"REGISTER", "UNDO"}
 
     @classmethod
@@ -476,15 +542,26 @@ class MeshProxySphereValidateAllOperator(Operator):
         try:
             if active_object is not None and bpy.ops.object.mode_set.poll():
                 bpy.ops.object.mode_set(mode="OBJECT")
-            armature_state = _collect_sphere_export_state(context)
+            armature_state = None
 
             for entry in context.scene.geometry_tool_items:
                 mesh_object = _geometry_entry_mesh_object(entry)
-                if mesh_object is None or mesh_object.name in seen_objects:
+                if mesh_object is None:
+                    if is_empty_geometry_entry(entry):
+                        _generate_empty_geometry_sphere(context, None, entry)
+                        rebuilt_count += 1
+                    continue
+                if mesh_object.name in seen_objects:
                     continue
                 seen_objects.add(mesh_object.name)
+                if not mesh_object.data.vertices:
+                    _generate_empty_geometry_sphere(context, mesh_object)
+                    rebuilt_count += 1
+                    continue
 
                 try:
+                    if armature_state is None:
+                        armature_state = _collect_sphere_export_state(context)
                     display_center, export_center, radius = _calculate_mesh_export_sphere(mesh_object, armature_state)
                 except (RuntimeError, ValueError) as exc:
                     skipped.append(f"{mesh_object.name}: {exc}")
@@ -727,6 +804,8 @@ def _draw_geometry_entry_details(layout, entry, entry_index):
     bone_row = detail.row()
     bone_row.enabled = not entry.linked_to_object or status["state"] == "EMPTY"
     bone_row.prop(entry, "bone_index", text="Bone Index")
+    if status["state"] == "EMPTY":
+        detail.operator(MeshProxySphereCreateOperator.bl_idname, text="Generate Sphere").geometry_entry_index = entry_index
 
     detail.separator()
     _draw_geometry_materials(detail, entry, entry_index, status)
@@ -853,10 +932,12 @@ class GEOMETRY_OT_add_entry(Operator):
 class GEOMETRY_OT_remove_entry(Operator):
     bl_idname = "geometry_tools.remove_entry"
     bl_label = "Remove Geometry Entry"
+    bl_options = {"UNDO"}
 
     def execute(self, context):
         index = context.scene.geometry_tool_index
         if 0 <= index < len(context.scene.geometry_tool_items):
+            _remove_empty_geometry_sphere(context.scene.geometry_tool_items[index])
             context.scene.geometry_tool_items.remove(index)
             context.scene.geometry_tool_index = min(index, len(context.scene.geometry_tool_items) - 1)
         return {"FINISHED"}
@@ -865,8 +946,11 @@ class GEOMETRY_OT_remove_entry(Operator):
 class GEOMETRY_OT_reset_entries(Operator):
     bl_idname = "geometry_tools.reset_entries"
     bl_label = "Reset Geometry Entries"
+    bl_options = {"UNDO"}
 
     def execute(self, context):
+        for entry in context.scene.geometry_tool_items:
+            _remove_empty_geometry_sphere(entry)
         context.scene.geometry_tool_items.clear()
         context.scene.geometry_tool_index = 0
         return {"FINISHED"}

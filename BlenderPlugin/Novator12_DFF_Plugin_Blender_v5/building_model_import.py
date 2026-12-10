@@ -1,3 +1,4 @@
+import json
 import os
 import re
 
@@ -12,6 +13,7 @@ from bpy_extras.io_utils import ImportHelper
 from .Comfort.constants import (
     BONE_NAME_PADDING,
     BUILDING_BONE_DISPLAY_LENGTH,
+    BUILDING_FRAME_EFFECTS_PROP,
     MESH_SPHERE_NAME_PROP,
     SPHERE_EXPORT_CENTER_PROP,
     SPHERE_EXPORT_RADIUS_PROP,
@@ -19,7 +21,7 @@ from .Comfort.constants import (
 )
 from .Comfort.io_utils import load_building_model_payload
 from .Comfort.geometry_tool_metadata import write_geometry_tool_metadata
-from .particle_effects_data import PARTICLE_EFFECT_LUT
+from .Comfort.particle_effects import collect_particle_payloads, match_particle_effect, set_bone_particle_payload
 from .Comfort.transform_utils import (
     frame_dict_to_matrix,
     get_converter_exe_location,
@@ -27,9 +29,6 @@ from .Comfort.transform_utils import (
     matrix_to_bone_axis_roll,
     set_clipping_for_all_screens,
 )
-
-KNOWN_PARTICLE_EFFECTS = set(PARTICLE_EFFECT_LUT)
-
 
 def _assign_mesh_materials(mesh_object, geometry_data):
     material_slots = mesh_object.data.materials
@@ -295,8 +294,12 @@ def _attach_sphere_proxy(geometry_data, mesh_object, empty_geometry, frame_rest_
         bpy.ops.object.mode_set(mode="OBJECT")
 
     export_center = mu.Vector((sphere_data["x"], sphere_data["y"], sphere_data["z"]))
-    display_center = (frame_rest_matrix @ export_center.to_4d()).to_3d()
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=sphere_data["radius"], location=(0.0, 0.0, 0.0))
+    radius = sphere_data["radius"]
+    if empty_geometry and radius == 0.0 and export_center.length_squared == 0.0:
+        display_center = export_center
+    else:
+        display_center = (frame_rest_matrix @ export_center.to_4d()).to_3d()
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=radius or 1.0, location=(0.0, 0.0, 0.0))
     sphere_object = bpy.context.object
     sphere_object.name = sphere_name
 
@@ -305,13 +308,15 @@ def _attach_sphere_proxy(geometry_data, mesh_object, empty_geometry, frame_rest_
 
     sphere_object.parent = mesh_object
     sphere_object.location = display_center
+    if radius == 0.0:
+        sphere_object.scale = (0.0, 0.0, 0.0)
     sphere_object.hide_render = True
     sphere_object.hide_set(True)
     sphere_object.display_type = "WIRE"
     mesh_object[MESH_SPHERE_NAME_PROP] = sphere_object.name
     sphere_object[SPHERE_LINKED_MESH_PROP] = mesh_object.name
     sphere_object[SPHERE_EXPORT_CENTER_PROP] = list(export_center)
-    sphere_object[SPHERE_EXPORT_RADIUS_PROP] = sphere_data["radius"]
+    sphere_object[SPHERE_EXPORT_RADIUS_PROP] = radius
 
     if previous_mode == "EDIT" and bpy.ops.object.mode_set.poll():
         bpy.ops.object.mode_set(mode="EDIT")
@@ -362,57 +367,21 @@ def import_clump_geometry(clump_data, use_connect):
             bone_names[frame_index],
             mesh_index,
         )
+    return armature_object, bone_names
 
 
-def sync_imported_particle_effects(clump_data, particle_data_map):
+def sync_imported_particle_effects(clump_data, particle_data_map, model_name=""):
     scene = bpy.context.scene
+    imported_particles = collect_particle_payloads(clump_data)
+    particle_data_map.update(imported_particles)
     if not hasattr(scene, "particle_effects"):
         return particle_data_map
 
-    def extract_particle_payload(extension):
-        if not isinstance(extension, dict):
-            return None, False
-
-        wrapped_payload = extension.get("ParticleStandard")
-        if isinstance(wrapped_payload, dict) and "Emitters" in wrapped_payload:
-            return wrapped_payload, True
-
-        if "Emitters" in extension:
-            return extension, False
-
-        return None, False
-
-    used_frame_indices = set()
-    for atomic_entry in clump_data["atomics"]:
-        frame_index = atomic_entry.get("frameIndex")
-        if frame_index in used_frame_indices:
-            continue
-
-        extension = atomic_entry.get("extension", {})
-        particle_payload, wrapped_payload = extract_particle_payload(extension)
-        if not particle_payload:
-            continue
-
-        particle_data_map[int(frame_index)] = particle_payload
-
-        matched_effect = None
-        for emitter in particle_payload["Emitters"]:
-            particle_texture = emitter.get("EmitterStandard", {}).get("ParticleTexture", {})
-            texture_name = particle_texture.get("texture", "").lower()
-
-            matched_effect = next(
-                (effect_name for effect_name in KNOWN_PARTICLE_EFFECTS if effect_name.lower() in texture_name),
-                None,
-            )
-            if matched_effect is not None:
-                break
-
+    for frame_index, particle_payload in imported_particles.items():
         effect_item = scene.particle_effects.add()
         effect_item.bone_index = str(frame_index)
-        effect_item.effect_type = "Ubisoft" if wrapped_payload or matched_effect is None else matched_effect
+        effect_item.effect_type = match_particle_effect(particle_payload, model_name) or "Ubisoft"
         scene.particle_effects_index = len(scene.particle_effects) - 1
-        used_frame_indices.add(frame_index)
-        continue
 
     return particle_data_map
 
@@ -436,24 +405,31 @@ def hide_import_proxy_meshes():
             obj.hide_render = True
 
 
-def import_building_clump(js, use_connect, atomic_material_fx_data, particle_data_map):
+def import_building_clump(js, use_connect, atomic_material_fx_data, particle_data_map, model_name=""):
     print("import_building_clump")
     clump_data = js["clump"]
 
-    import_clump_geometry(clump_data, use_connect)
-    updated_particle_data = sync_imported_particle_effects(clump_data, particle_data_map)
-    updated_atomic_fx_data = collect_atomic_material_fx_state(clump_data, atomic_material_fx_data)
+    armature, bone_names = import_clump_geometry(clump_data, use_connect)
+    imported_particles = sync_imported_particle_effects(clump_data, {}, model_name)
+    imported_atomic_fx = collect_atomic_material_fx_state(clump_data, {})
+    armature[BUILDING_FRAME_EFFECTS_PROP] = json.dumps((imported_atomic_fx, imported_particles))
+    for frame_index, payload in imported_particles.items():
+        set_bone_particle_payload(armature.data.bones[bone_names[frame_index]], payload)
+    particle_data_map.update(imported_particles)
+    for frame_index, data in imported_atomic_fx.items():
+        atomic_material_fx_data.setdefault(frame_index, data)
     hide_import_proxy_meshes()
     if bpy.ops.object.mode_set.poll():
         bpy.ops.object.mode_set(mode="OBJECT")
 
-    return updated_atomic_fx_data, updated_particle_data
+    return atomic_material_fx_data, particle_data_map
 
 
 def read_building_model(path, atomic_material_fx_data, particle_data_map):
     converter_path = get_converter_exe_location()
     payload = load_building_model_payload(path, converter_path)
-    return import_building_clump(payload, False, atomic_material_fx_data, particle_data_map)
+    model_name = os.path.splitext(os.path.basename(path))[0]
+    return import_building_clump(payload, False, atomic_material_fx_data, particle_data_map, model_name)
 
 
 class BuildingImportOperator(Operator, ImportHelper):

@@ -91,7 +91,7 @@ def convert_json_to_binary_dff(payload, converter_path):
 
 def load_building_model_payload(path, converter_path=None):
     converter_path = converter_path or get_converter_exe_location()
-    if path.endswith(".dff"):
+    if os.fspath(path).lower().endswith(".dff"):
         with open(path, "rb") as handle:
             return convert_binary_dff_to_json(handle.read(), converter_path)
 
