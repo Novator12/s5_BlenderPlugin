@@ -4,3 +4,12 @@ BlenderPlugin/.idea/
 emitters/
 models/
 
+__pycache__/
+*.pyc
+
+# Only publish the handbook PDF.
+docs/*
+!docs/handbook/
+docs/handbook/*
+!docs/handbook/Settlers_5_Blender_Plugin_Handbook_EN.pdf
+
