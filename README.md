@@ -6,9 +6,9 @@ Blender-Add-on zum Importieren, Bearbeiten, Animieren und Exportieren von Gebäu
 
 Das Add-on verarbeitet RenderWare-Modelle (`.dff`) und Animationen (`.anm`) über ein lesbares JSON-Zwischenformat. Für die Umwandlung zwischen Binärformat und JSON wird die mitgelieferte `S5Converter.exe` aus dem Projekt von [mcb5637](https://github.com/mcb5637/S5Converter) verwendet.
 
-| [Gebäude](#schnelleinstieg-gebäude) | [Kanonen und Ballisten](#schnelleinstieg-kanonen-und-ballisten) | [Einheiten](#schnelleinstieg-units) |
+| [Gebäude](#gebäude) | [Kanonen und Ballisten](#kanonen-und-ballisten) | [Einheiten](#units) |
 |:---:|:---:|:---:|
-| [![Fabrik mit Kran und Werkhof](images/PB_Factory.png)](#schnelleinstieg-gebäude) | [![Fahrbare Balliste mit vier Rädern](images/PV_Ballista1.png)](#schnelleinstieg-kanonen-und-ballisten) | [![Handwerker in Schrittstellung](images/PU_Crafter.png)](#schnelleinstieg-units) |
+| [![Fabrik mit Kran und Werkhof](images/PB_Factory.png)](#gebäude) | [![Fahrbare Balliste mit vier Rädern](images/PV_Ballista1.png)](#kanonen-und-ballisten) | [![Handwerker in Schrittstellung](images/PU_Crafter.png)](#units) |
 | `PB_Factory` | `PV_Ballista1` | `PU_Crafter` |
 
 ## Handbuch
@@ -106,31 +106,6 @@ Im **Dope Sheet > Action Editor** findest du unter **Sidebar (`N`) > Animation T
 | Units (`.dff/.json`) | `Novator-Import-Unit` | `Novator-Export-Unit` |
 | Unit-Animationen (`.anm/.json`) | `Novator-Import-Unit-Anm` | `Novator-Export-Unit-Anm` |
 
-## Schnelleinstieg: Gebäude
-
-1. Öffne die [Beispielszene PB_Factory.blend](docs/handbook/_test/PB_Factory.blend) in Blender und speichere eine Arbeitskopie. Eigene Modelle lädst du über **File > Import > Novator-Import-Buidling**. Beim Import erhalten die Meshes fortlaufende Namen wie `Mesh01` und `Mesh02`.
-2. Wähle in **Geometry Tools** den Eintrag `Main`. Prüfe die Zuordnung zum Mesh, die Material-Slots und die UV-Maps. Für die Schneeschicht verwendet die Fabrik `UVMap_Snow` und die zweite Textur `PB_snow1`.
-3. Prüfe im **Bone Manager** die Zuordnung des Krans und in **Particle Tools** die Einträge für Rauch und Feuer. Mit **Ubisoft** kannst du den importierten Effekt am jeweiligen Bone weiterverwenden.
-4. Prüfe nach Änderungen am Mesh die Triangulierung, UVs und Bounding Spheres. Erzeuge ungültige BinMeshes mit **Generate All Invalid BinMeshes** neu.
-5. Wähle `Armature_Skin` und spiele die Action `Armature_SkinAction` der Beispielszene ab. Weitere Animationen lädst du über **Novator-Import-Buidling-Anm**. Bei einer Datei wie `pb_factory1_ballista1_632.anm` legt die Endung `_632` den Animations-Root innerhalb der Fabrik fest.
-6. Exportiere das Modell mit **Novator-Export-Buidling** und die Action mit **Novator-Export-Buidling-Anm**. Prüfe zunächst das JSON und importiere anschließend die erzeugten Binärdateien in eine leere Szene.
-
-## Schnelleinstieg: Kanonen und Ballisten
-
-1. Importiere `pv_ballista1.dff` mit **Novator-Import-Buidling**. Wähle `Armature_Skin` und prüfe die Zuordnung der vier Räder und des Aufbaus.
-2. Wähle in **Geometry Tools** den Eintrag für das Fahrgestell. Prüfe für das Material `pv_ballista1` die zweite Textur `pv_ballista1_spec` und den Typ **Spec**.
-3. Importiere mit **Novator-Import-Buidling-Anm** eine passende Animation wie `pv_ballista1_drive.anm`. Die eigenständige Balliste hat neun animierte Nodes (`500` bis `508`). Ihr Root ist `frame_001_502`. Falls du ihn ausdrücklich vorgeben möchtest, verwende eine Arbeitskopie mit der Endung `_502.anm`.
-4. Spiele die Action ab und prüfe, ob sich die Räder um ihre eigenen Achsen drehen. Führe im **Animation Tool** unter **Animation Track Validation** den Befehl **Validate** aus. Prüfe nach **Restructure** die Reihenfolge erneut.
-5. Exportiere die bearbeiteten Actions über **Novator-Export-Buidling-Anm**. Hat sich die HAnim-Reihenfolge geändert, exportiere auch die DFF über **Novator-Export-Buidling** neu. Verwende im Spiel die zusammengehörigen Dateien unter den erwarteten Namen.
-
-## Schnelleinstieg: Units
-
-1. Öffne in einer neuen, gespeicherten Blender-Datei mit **File > Import > Novator-Import-Unit** die Datei `pu_crafter.dff` oder das zugehörige JSON.
-2. Prüfe am Mesh `pu_crafter` den Armature Modifier, die Vertex Groups und die Gewichte. Kontrolliere die Selection Sphere und den automatisch verknüpften Eintrag in **Geometry Tools**.
-3. Wähle für eine passende Animation `Armature_UnitSkin` und verwende **Novator-Import-Unit-Anm**. Spiele die Action ab und achte besonders auf die Verformung der Arme und Beine.
-4. Exportiere das Modell mit **Novator-Export-Unit** zunächst als JSON und anschließend als DFF. Für die Animationen verwendest du **Novator-Export-Unit-Anm**.
-5. Importiere die exportierte DFF und die zugehörigen Animationen in eine leere Szene und kontrolliere die Bewegung am neu importierten Rig.
-
 ## Bekannte Einschränkungen und Sicherheit
 
 - Der Animationsexport schreibt Positionen und Quaternionen. Bewahre die `.blend` auf, wenn du später die ursprünglichen Euler-Kurven bearbeiten möchtest. Setze bei ganzen Radumdrehungen Zwischenkeys, damit die Drehrichtung erhalten bleibt.
@@ -147,7 +122,7 @@ Im **Dope Sheet > Action Editor** findest du unter **Sidebar (`N`) > Animation T
 BlenderPlugin/
   Novator12_DFF_Plugin_Blender_v5/   # installierbares Add-on-Paket
 docs/
-  handbook/                          # englisches PDF-Handbuch und Beispieldateien unter _test/
+  handbook/                          # englisches PDF-Handbuch
 images/                              # Vorschaubilder für die README
 README.md
 CONTRIBUTING.md
